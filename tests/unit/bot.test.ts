@@ -937,6 +937,46 @@ describe('誤判的視窗（點不掉）', () => {
   });
 });
 
+describe('巢穴勝利後低血量', () => {
+  it('時間還停著（還在巢穴）、HP 條變紅 → 仍走向出口，不原地撤退（實機 Niflheim 巢穴 HP 10%，出口就在旁邊卻一直撤退）', () => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let bar = 0;
+    let low = false;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle', karmaRoute: 'off' },
+      {
+        keyboard,
+        now: () => t,
+        readHp: () => ({ fill: low ? 2 : 20, low }),
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        bossBar: () => bar,
+        approachSwirl: () => ['up'],
+        approachExit: () => ['right'],
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(4000);
+    frozenClock = true;
+    run(5000);
+    bar = 0.003;
+    for (let i = 0; i < 20; i++) (bar -= 0.0001), run(500);
+    bar = 0;
+    low = true;
+    run(3000);
+    expect(bot.state.activity).toBe('enter');
+    expect(bot.state.dirs).toEqual(['right']);
+  });
+});
+
 describe('因果路線傳送門（打完 MVP 後走 Niflheim）', () => {
   const win = (karmaRoute: KarmaRoute, red: boolean) => {
     let t = 0;

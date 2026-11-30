@@ -891,8 +891,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         mvpFight = false;
         lairDialog = false;
       }
-      // 低血量時撤退優先（實機：勝利選擇後回到地圖仍在找出口，HP 9% 照樣亂走）
-      const exitSeek = mvpFight && !vitals.boss && !vitals.lowHp;
+      // 低血量時撤退優先（實機：勝利選擇後回到地圖仍在找出口，HP 9% 照樣亂走）。
+      // 例外：時間還停著＝還在打完的巢穴裡（沒有怪），走出口比原地撤退安全
+      // （實機 Niflheim 巢穴：勝利後 HP 10%，出口就在旁邊，卻一直撤退）
+      const exitSeek = mvpFight && !vitals.boss && (!vitals.lowHp || frozen);
       // 首領血條消失 5 秒以上才算打倒（短暫讀不到血條不算；沒打倒的結算頁帶回要付 zeny）
       if (mvpFight && !vitals.boss && t - lastBossAt > 5000) setWon(true);
       const busy = portal || vitals.lowHp || vitals.boss || frozen || exitSeek;
@@ -922,6 +924,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           flee: frozen || exitSeek ? null : sense.swirl.get(t),
           danger: sense.danger.get(t),
           ...vitals,
+          lowHp: vitals.lowHp && !exitSeek,
         },
         { patrol: moves.patrol(elapsed), retreat: moves.retreat(elapsed), kite: moves.kite(elapsed) },
       );
