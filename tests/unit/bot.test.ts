@@ -907,6 +907,35 @@ describe('遊戲「隨機選擇」開著時不自己選卡', () => {
   });
 });
 
+describe('隨機選擇狀態跨局', () => {
+  it('點過結算頁後 → state.autoPick 回到未確認，並請求同步（不受 3 分鐘間隔限制）', () => {
+    let t = 0;
+    let screen: { kind: 'start-skill' | 'result'; x: number; y: number } | null = { kind: 'start-skill', x: 0.4, y: 0.4 };
+    let requests = 0;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const gameSync = {
+      request: () => void (requests++, (gameSync.autoPickSeen = null as unknown as boolean)),
+      tick: () => false,
+      busy: false,
+      status: 'ok',
+      autoPickSeen: true as boolean | null,
+    };
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      { keyboard, now: () => t, detectScreen: () => screen, gameSync, pointer: { tap: async () => void (screen = null) } },
+    );
+    for (; t < 5000; t += 250) bot.tick();
+    expect(requests).toBe(1);
+    gameSync.autoPickSeen = true; // 同步讀到已勾
+    for (; t < 6000; t += 250) bot.tick();
+    expect(bot.state.autoPick).toBe('on');
+    screen = { kind: 'result', x: 0.47, y: 0.94 };
+    for (; t < 30000; t += 250) bot.tick();
+    expect(bot.state.autoPick).toBe('?');
+    expect(requests).toBe(2);
+  });
+});
+
 describe('入口被一圈障礙擋住', () => {
   it('朝入口名稱走、小地圖位置 10 秒都在原地附近 → 退後再往側邊走一大段（實機 Niflheim Lord of the Dead 卡 2 分鐘）', () => {
     let t = 0;

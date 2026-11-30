@@ -814,7 +814,15 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           // 點了結算頁的按鈕不代表離開：沒帶滿 3 件會跳「不存放就離開？」、Enter 退回結算頁
           // （實機：在這裡就清掉「打倒過 MVP」→ 剩下 2 件不再帶、一直點再玩一次原地打轉）
           // → 等下一局 HP 條出現才重設（見 vitals）
-          if (act.kind === 'result') resultLeftPending = true;
+          if (act.kind === 'result') {
+            resultLeftPending = true;
+            // 結算後是新的一局：遊戲會關掉隨機選擇 → 狀態改回未確認並請求同步（新局安全時才會開選單）
+            // （實機：上一局轉職時才同步過，新局開頭的請求被 3 分鐘間隔擋掉，狀態一直停在 on）
+            state.autoPick = '?';
+            lastAutoPickSeen = null;
+            lastSyncRequest = t;
+            deps.gameSync?.request();
+          }
           keepingResult = null;
         }
         // 初始技能選完＝新的一局開始；「隨機選擇」每局會被遊戲重設 → 重新同步。
