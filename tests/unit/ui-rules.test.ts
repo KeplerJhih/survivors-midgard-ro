@@ -277,6 +277,19 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a.x).toBeLessThan(0.49);
   });
 
+  it('沒解鎖新地圖、底排只有 3 顆（焦點在再玩一次本身，實機 0.412~0.458）→ 點它，不點右邊的前往 Prontera', () => {
+    const FOCUS: RGB = [77, 107, 199];
+    const f = draw(GRASS, [
+      { x0: 0.148, y0: 0.014, x1: 0.852, y1: 0.986, fill: PANEL },
+      { x0: 0.41, y0: 0.912, x1: 0.46, y1: 0.955, fill: FOCUS, border: FOCUS },
+      { x0: 0.416, y0: 0.921, x1: 0.454, y1: 0.946, fill: BTN, border: BTN },
+    ], 291);
+    const a = decideByLayout(f, parseLayout(f))!;
+    expect(a.kind).toBe('result');
+    expect(a.x).toBeGreaterThan(0.41);
+    expect(a.x).toBeLessThan(0.46);
+  });
+
   it('任務 NPC 視窗內容多（填滿率低、切成 other）→ 點右下有焦點藍框的「我來幫忙！」（實機 Sir Aldo）', () => {
     const DARK: RGB = [70, 60, 50];
     const FOCUS: RGB = [77, 107, 199];

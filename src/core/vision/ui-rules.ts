@@ -339,10 +339,16 @@ function decideCore(
     // → 底排唯一有焦點藍框的小塊（按鈕或 other）也算，同樣點它右邊的再玩一次
     // （實機：落到圓角記號掃描、點了選擇目的地 → 進選地圖）
     const focused = regions.filter(
-      (b) => (b.kind === 'button' || b.kind === 'other') && cy(b) >= 0.85 && rw(b) >= 0.04 && rw(b) <= 0.2 && rh(b) <= 0.08 &&
+      (b) => (b.kind === 'button' || b.kind === 'other') && cy(b) >= 0.85 && rw(b) >= 0.03 && rw(b) <= 0.2 && rh(b) <= 0.08 &&
         b.x0 >= resultBox.x0 && b.x1 <= resultBox.x1 && hasFocusFrame(f, b),
     );
-    if (focused.length === 1) return { kind: 'result', x: focused[0]!.x1 + 0.034, y: cy(focused[0]!) };
+    if (focused.length === 1) {
+      const fb = focused[0]!;
+      // 沒解鎖新地圖時只有 3 顆［再玩一次］［前往城鎮］［更換職業］，焦點在再玩一次本身 → 直接點它
+      // （實機：照「右邊一顆」點到前往 Prontera 回城）。整排置中：焦點鈕離面板中心 4 顆時約 0.089、3 顆時約 0.065
+      if (cx(resultBox) - cx(fb) < 0.077) return { kind: 'result', x: cx(fb), y: cy(fb) };
+      return { kind: 'result', x: fb.x1 + 0.034, y: cy(fb) };
+    }
     // 有切出底排（在畫面底部）就沿它的底邊掃；否則掃畫面底部 88~99%
     // （實機：一顆都切不出來 → 點成一般視窗進城鎮；開了「傷害詳情」小視窗時最下排變成上方的統計格）
     const atBottom = bottom && cy(bottom[0]!) >= 0.85;
