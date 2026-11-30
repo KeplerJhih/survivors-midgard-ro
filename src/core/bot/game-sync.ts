@@ -27,6 +27,9 @@ export interface GameSyncDeps {
   log?: Logger;
 }
 
+/** 連續讀不到選單後隔多久再試 */
+const RETRY_BACKOFF_MS = 30000;
+
 const ORDER: (keyof GameToggles)[] = ['autoPick', 'holdLevels', 'holdChests'];
 
 export function createGameSync({ keyboard, pointer, read, desired, log }: GameSyncDeps): GameSync {
@@ -46,9 +49,10 @@ export function createGameSync({ keyboard, pointer, read, desired, log }: GameSy
       dirty = false;
       retries = 0;
     } else if (++retries >= 3) {
-      dirty = false; // 連續失敗就放棄，等下次觸發
+      // 連續 3 次讀不到 → 等 30 秒再試，不整局放棄（實機：開局一直跳升級視窗，3 次都失敗 → 整局沒勾隨機選擇）
       retries = 0;
-      status = 'give-up';
+      phaseAt = now + RETRY_BACKOFF_MS;
+      status = 'backoff';
       log?.warn('game-sync: 讀不到暫停選單，放棄本次同步');
     }
   };

@@ -101,4 +101,27 @@ describe('createGameSync 失敗處理', () => {
     expect((keyboard as unknown as { tap: { mock: { calls: unknown[] } } }).tap.mock.calls).toHaveLength(1);
     expect(sync.busy).toBe(false);
   });
+
+  it('連續 3 次讀不到選單（開局一直跳升級視窗）→ 30 秒後再試，不整局放棄（實機：隨機選擇整局沒勾上）', () => {
+    let open = false;
+    let opens = 0;
+    const toggles = [{ x: 0.4, y: 0.58, checked: false }, { x: 0.5, y: 0.58, checked: false }, { x: 0.6, y: 0.58, checked: false }];
+    const keyboard = { tap: vi.fn(async () => void ((open = !open), open && opens++)) } as never;
+    const pointer = {
+      tap: vi.fn(async (x: number, y: number) => {
+        if (y > 0.6) open = false;
+        const t = toggles.find((t) => t.x === x && t.y === y);
+        if (t) t.checked = !t.checked;
+      }),
+    } as never;
+    // 前 3 次開選單都讀不到（被別的視窗擋住），之後才讀得到
+    const read = (): PauseMenu | null => (open && opens > 3 ? { resume: { x: 0.5, y: 0.64 }, toggles } : null);
+    const sync = createGameSync({ keyboard, pointer, read, desired: () => ({ autoPick: 'on', holdLevels: 'keep', holdChests: 'keep' }) });
+    for (let t = 5000; t < 80000; t += 100) {
+      // 讀不到時遊戲其實開著選單：外掛關不掉，交給畫面辨識的保險規則；這裡模擬它被關掉
+      if (!sync.busy) open = false;
+      sync.tick(t, true);
+    }
+    expect(toggles[0]!.checked).toBe(true);
+  });
 });
