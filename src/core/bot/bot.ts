@@ -135,6 +135,8 @@ const STUCK_MS = 1500;
 const DETOUR_MS = 900;
 /** 走向入口 / 出口時，小地圖位置一直在半徑 ESCAPE_RADIUS_PX 內打轉超過這麼久 → 退後再往側邊走一大段（短繞路脫不了困） */
 const ESCAPE_MS = 10000;
+/** 隨機選擇開著時，時鐘停住這麼久才按「1」保底（升級視窗沒認出來） */
+const PICK_FALLBACK_MS = 4000;
 const ESCAPE_RADIUS_PX = 6;
 const ESCAPE_BACK_MS = 1200;
 const ESCAPE_SIDE_MS = 2500;
@@ -1017,7 +1019,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       }
       state.dirs = want;
 
-      if (!deps.autoPickWanted?.() && t - lastPick >= config.pickIntervalMs) {
+      // 遊戲「隨機選擇」開著：平常不按「1」（不自己選卡）；但升級視窗沒認出來時遊戲會一直停著 →
+      // 時鐘停住 4 秒以上才按「1」保底（「1」只在升級視窗有作用，其他時候遊戲忽略）
+      const pickFallback = clock.sawTick && t - clock.changedAt >= PICK_FALLBACK_MS;
+      if ((!deps.autoPickWanted?.() || pickFallback) && t - lastPick >= config.pickIntervalMs) {
         lastPick = t;
         state.picks++;
         void keyboard.tap('pick1');
