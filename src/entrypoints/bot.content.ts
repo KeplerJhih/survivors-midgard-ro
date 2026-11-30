@@ -77,13 +77,14 @@ export default defineContentScript({
         // 結構判斷優先；舊顏色規則只保留特徵獨特的「結算頁」「腐化寶箱」
         // （實機：城鎮明亮石板地讓舊「初始技能」規則把屋頂當成色帶、在城鎮亂點）
         const regions = parseLayout(frame);
-        const structural = decideByLayout(frame, regions, undefined, { jobPath: settings.bot.jobPath, corruptPick: settings.bot.karmaRoute === 'niflheim' ? 'left' : 'right' });
-        // 升級選卡：設定要遊戲「隨機選擇」時，不自己挑卡，改勾視窗底部的［隨機選擇］交給遊戲挑
-        // （每局開始遊戲會關掉；暫停選單同步常因開局一直跳升級視窗而失敗）
-        if (structural?.kind === 'level-up' && settings.game.autoPick === 'on') {
+        // 升級選卡：設定要遊戲「隨機選擇」時，不自己挑卡，改勾視窗底部未勾的［隨機選擇］交給遊戲挑
+        // （每局開始遊戲會關掉；暫停選單同步常因開局一直跳升級視窗而失敗）。
+        // 不看版面分類：升級視窗常被認成初始技能、或卡片切得不齊而認不出；有這排勾選框的就是升級視窗（初始技能沒有）
+        if (settings.game.autoPick === 'on') {
           const box = levelUpAutoPick(frame, regions);
           if (box && !box.checked) return { kind: 'level-up', x: box.x, y: box.y, autoPick: true };
         }
+        const structural = decideByLayout(frame, regions, undefined, { jobPath: settings.bot.jobPath, corruptPick: settings.bot.karmaRoute === 'niflheim' ? 'left' : 'right' });
         if (structural) return structural;
         // 保險：停在暫停選單（同步失敗、誤按 Esc）→ 點「繼續」（同步中 bot 不會呼叫這裡）
         const pause = readPauseMenu(frame, regions);
