@@ -1474,6 +1474,37 @@ describe('「不存放就離開？」退回結算頁', () => {
     expect(firstConfirm).toBe('0.45');
   });
 
+  it('確認框只切出右邊「仍要離開」一顆（兩顆按鈕黏成一塊）→ 被退回時按 Enter（預設焦點＝重新選擇），不點它', () => {
+    let t = 0;
+    let stage: 'result' | 'confirm' = 'result';
+    const taps: string[] = [];
+    const target = new EventTarget();
+    target.addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key === 'Enter' && stage === 'confirm') stage = 'result';
+    });
+    const keyboard = createKeyboard(target, { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => false, set: () => {} },
+        // 實機 Ant Hell 死亡結算頁：「不存放就離開？」只認出 0.588（仍要離開）
+        detectScreen: () =>
+          stage === 'confirm' ? { kind: 'dialog', x: 0.588, y: 0.54 } : { kind: 'result', x: 0.454, y: 0.925 },
+        pointer: {
+          tap: async (x) => {
+            taps.push(`${x}`);
+            if (stage === 'result' && x === 0.454) stage = 'confirm';
+            else if (stage === 'confirm' && x === 0.588) stage = 'left' as never;
+          },
+        },
+      },
+    );
+    for (; t < 15000; t += 250) bot.tick();
+    expect(taps).not.toContain('0.588');
+  });
+
   it('3 件都點了還一直被退回（點沒生效）→ 退回 3 次後點仍要離開，不無限來回', () => {
     const { taps } = run(true);
     expect(taps.filter((x) => x === '0.45').length).toBeLessThanOrEqual(3);

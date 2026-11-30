@@ -764,6 +764,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         } else if (enter) {
           log?.info('screen: 點擊無效，改按 Enter', act);
           void keyboard.tap('enter');
+        } else if (bounced && !leaveAnyway && !act.alt) {
+          // 「不存放就離開？」只切出一顆按鈕（實機 Ant Hell：兩顆小按鈕與面板黏成一塊，只認出右邊「仍要離開」）
+          // → 不知道點到的是哪顆，按 Enter（預設焦點是「重新選擇」）回結算頁
+          log?.info('result: 退回框只認出一顆按鈕，按 Enter 回結算頁', act);
+          void keyboard.tap('enter');
         } else {
           // 倉庫已滿、結算頁按了離開 →「不存放就離開？」點「仍要離開」（預設焦點是重新選擇，會一直退回結算頁）
           // 「不存放就離開？」被退回（還能帶）→ 一定點左邊的「重新選擇」回結算頁；不靠焦點藍框
