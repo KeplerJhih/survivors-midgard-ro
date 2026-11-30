@@ -413,6 +413,11 @@ function decideCore(
     const byWidth = [...bottom].sort((a, b) => rw(b) - rw(a));
     if ((!p || !isWide(p)) && rw(byWidth[0]!) >= 1.4 * rw(byWidth[1]!)) return tap('map-select', byWidth[0]!);
   }
+  // MVP 寶箱：高窄置中面板，切得出的按鈕只有中間的「+N z」小標籤（底部［全部販賣］［繼續］太小切不出來）
+  // → 點標籤右下方的「繼續」。實機（Niflheim，640×291）：標籤中心 (0.5, 0.763)、繼續 (0.543, 0.914)，
+  // 原本被當成選地圖右下角按鈕，一直點標籤、最後靠 Enter 才關掉（每次多花 5~9 秒）
+  const chest = mvpChest(regions, buttons);
+  if (chest) return { kind: 'modal', ...chest };
   // 大區塊右下角獨自一排的按鈕（選地圖「選擇 ▶」：返回/狂熱太小切不出來，只剩它）
   const corner = cornerButton(regions, buttons);
   if (corner) return tap('map-select', corner);
@@ -694,6 +699,17 @@ function topBand(f: Frame, r: Region): number[] {
 }
 
 /** 大區塊（面板或直立卡片，面積 ≥ 15%）底部 25% 內、同排沒有其他按鈕、靠右半邊的最下方按鈕 */
+function mvpChest(regions: Region[], buttons: Region[]): { x: number; y: number } | null {
+  const box = regions.find((r) => (r.kind === 'panel' || r.kind === 'card') && rh(r) >= 0.75 && rw(r) >= 0.25 && rw(r) <= 0.5 && Math.abs(cx(r) - 0.5) < 0.05);
+  if (!box) return null;
+  const inBox = buttons.filter((b) => inside(b, box, 0.01));
+  if (inBox.length !== 1) return null;
+  const badge = inBox[0]!;
+  const rel = (cy(badge) - box.y0) / rh(box);
+  if (rw(badge) > 0.08 || Math.abs(cx(badge) - cx(box)) > 0.02 || rel < 0.65 || rel > 0.85) return null;
+  return { x: cx(badge) + 0.113 * rw(box), y: Math.min(box.y1 - 0.01, cy(badge) + 0.151) };
+}
+
 function cornerButton(regions: Region[], buttons: Region[]): Region | null {
   const boxes = regions
     // 選地圖右側資訊面板圖示/文字多，填滿率可能剛好跌破 panel 門檻 0.45（實機 0.44）→ 放寬到 0.4

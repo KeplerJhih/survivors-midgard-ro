@@ -635,3 +635,20 @@ describe('催眠師「你要遺忘哪一招？」', () => {
     expect(a.y).toBeLessThan(0.863);
   });
 });
+
+describe('MVP 寶箱', () => {
+  it('實機 Niflheim（640×291 取樣）：高窄置中面板、唯一按鈕是中間的「+330 z」標籤 → 點右下「繼續」，不點標籤', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const regions = [
+      { kind: 'card' as const, x0: 0.309, y0: 0.024, x1: 0.691, y1: 0.976, fill: 0.81, luma: 246 },
+      { kind: 'other' as const, x0: 0.394, y0: 0.388, x1: 0.517, y1: 0.409, fill: 0.37, luma: 248 },
+      { kind: 'other' as const, x0: 0.347, y0: 0.419, x1: 0.653, y1: 0.423, fill: 1, luma: 239 },
+      { kind: 'button' as const, x0: 0.477, y0: 0.746, x1: 0.523, y1: 0.78, fill: 0.37, luma: 244 },
+    ];
+    const a = decideByLayout(f, regions)!;
+    expect(a.kind).toBe('modal');
+    // 實機畫面上「繼續」中心約 (0.543, 0.914)
+    expect(a.x).toBeCloseTo(0.543, 1);
+    expect(Math.abs(a.y - 0.914)).toBeLessThan(0.02);
+  });
+});
