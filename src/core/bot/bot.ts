@@ -722,8 +722,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         }
         const wantLeave = act.kind === 'dialog' && resultLeftPending && (storageFull || resultBounces >= 3 || keepForfeit);
         const leaveAnyway = wantLeave && !!act.alt;
+        // 要離開時不按 Enter：「不存放就離開？」預設焦點是重新選擇，Enter＝退回結算頁
+        // （實機：確認框只認出一顆按鈕 → leaveAnyway 不成立 → 每次都按 Enter 退回，無限來回）
         const enter =
-          !leaveAnyway &&
+          !wantLeave &&
           windowTaps >= TAPS_BEFORE_ENTER &&
           windowTaps % 2 === 1 &&
           // 腐化寶箱預設焦點是 Hel：只有要走 Niflheim 路線時才能按 Enter

@@ -1658,6 +1658,40 @@ describe('「不存放就離開？」退回結算頁', () => {
     expect(taps).toContain('0.588');
   });
 
+  it('確認框只切出一顆、輪到「點擊無效改按 Enter」的那一下 → 要離開時也不按 Enter（實機 Ant Hell：result/dialog 無限來回）', () => {
+    for (const lag of [0, 1, 2, 3]) {
+      let t = 0;
+      let stage: 'result' | 'confirm' | 'left' = 'result';
+      let resultTaps = 0;
+      const taps: string[] = [];
+      const target = new EventTarget();
+      target.addEventListener('keydown', (e) => {
+        if ((e as KeyboardEvent).key === 'Enter' && stage === 'confirm') stage = 'result';
+      });
+      const keyboard = createKeyboard(target, { sleep: async () => {} });
+      const bot = createBot(
+        { ...DEFAULT_SETTINGS.bot, enabled: true },
+        {
+          keyboard,
+          now: () => t,
+          wonMvp: { get: () => true, set: () => {} },
+          detectScreen: () =>
+            stage === 'confirm' ? { kind: 'dialog', x: 0.588, y: 0.54 } : stage === 'result' ? { kind: 'result', x: 0.431, y: 0.94 } : null,
+          pointer: {
+            tap: async (x) => {
+              taps.push(`${x}`);
+              // 前幾下點結算頁沒反應（打亂點擊次數的奇偶）
+              if (stage === 'result' && x === 0.431 && ++resultTaps > lag) stage = 'confirm';
+              else if (stage === 'confirm' && x === 0.588) stage = 'left';
+            },
+          },
+        },
+      );
+      for (; t < 90000; t += 250) bot.tick();
+      expect(stage, `lag ${lag}`).toBe('left');
+    }
+  });
+
   it('3 件都點了還一直被退回（點沒生效）→ 退回 3 次後點仍要離開，不無限來回', () => {
     const { taps } = run(true);
     expect(taps.filter((x) => x === '0.45').length).toBeLessThanOrEqual(3);
