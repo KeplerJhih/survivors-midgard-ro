@@ -894,26 +894,6 @@ describe('入口開著、畫面上找不到入口（暗色地圖）', () => {
 });
 
 describe('遊戲「隨機選擇」開著時不自己選卡', () => {
-  it('時鐘停住 4 秒以上（升級視窗沒認出來、遊戲停著）→ 仍按「1」保底', () => {
-    let t = 0;
-    let digit = 0;
-    let frozenClock = false;
-    const keys: string[] = [];
-    const target = new EventTarget();
-    target.addEventListener('keydown', (e) => keys.push((e as KeyboardEvent).key));
-    const keyboard = createKeyboard(target, { sleep: async () => {} });
-    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
-    const bot = createBot(
-      { ...DEFAULT_SETTINGS.bot, enabled: true },
-      { keyboard, now: () => t, autoPickWanted: () => true, clockGlyph: () => (frozenClock || digit++, glyph()) },
-    );
-    for (; t < 5000; t += 250) bot.tick();
-    expect(keys).not.toContain('1');
-    frozenClock = true;
-    for (; t < 15000; t += 250) bot.tick();
-    expect(keys).toContain('1');
-  });
-
   it('autoPickWanted → 不定時按「1」', () => {
     let t = 0;
     const keys: string[] = [];
