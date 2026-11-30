@@ -264,6 +264,19 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a.y).toBeCloseTo(0.94, 1);
   });
 
+  it('「選擇目的地」沒有已解鎖字樣、很窄（實機 Niflheim 0.386~0.436）→ 仍點它右邊的再玩一次，不點它（點了會進選地圖）', () => {
+    const FOCUS: RGB = [77, 107, 199];
+    const f = draw(GRASS, [
+      { x0: 0.148, y0: 0.014, x1: 0.852, y1: 0.986, fill: PANEL },
+      { x0: 0.382, y0: 0.912, x1: 0.44, y1: 0.955, fill: FOCUS, border: FOCUS },
+      { x0: 0.388, y0: 0.921, x1: 0.434, y1: 0.946, fill: BTN, border: BTN },
+    ], 291);
+    const a = decideByLayout(f, parseLayout(f))!;
+    expect(a.kind).toBe('result');
+    expect(a.x).toBeGreaterThan(0.45); // 再玩一次（實機 0.45~0.49）
+    expect(a.x).toBeLessThan(0.49);
+  });
+
   it('任務 NPC 視窗內容多（填滿率低、切成 other）→ 點右下有焦點藍框的「我來幫忙！」（實機 Sir Aldo）', () => {
     const DARK: RGB = [70, 60, 50];
     const FOCUS: RGB = [77, 107, 199];

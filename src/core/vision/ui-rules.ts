@@ -335,6 +335,14 @@ function decideCore(
     const low = buttons.filter((b) => cy(b) >= 0.85 && b.x0 >= resultBox.x0 && b.x1 <= resultBox.x1);
     if (low.length === 1 && rw(low[0]!) >= 0.07 && hasFocusFrame(f, low[0]!))
       return { kind: 'result', x: low[0]!.x1 + 0.034, y: cy(low[0]!) };
+    // 沒有「已解鎖」字樣的「選擇目的地」很窄（實機 Niflheim 0.386~0.436），常被切成 other、寬度也不到上面的門檻
+    // → 底排唯一有焦點藍框的小塊（按鈕或 other）也算，同樣點它右邊的再玩一次
+    // （實機：落到圓角記號掃描、點了選擇目的地 → 進選地圖）
+    const focused = regions.filter(
+      (b) => (b.kind === 'button' || b.kind === 'other') && cy(b) >= 0.85 && rw(b) >= 0.04 && rw(b) <= 0.2 && rh(b) <= 0.08 &&
+        b.x0 >= resultBox.x0 && b.x1 <= resultBox.x1 && hasFocusFrame(f, b),
+    );
+    if (focused.length === 1) return { kind: 'result', x: focused[0]!.x1 + 0.034, y: cy(focused[0]!) };
     // 有切出底排（在畫面底部）就沿它的底邊掃；否則掃畫面底部 88~99%
     // （實機：一顆都切不出來 → 點成一般視窗進城鎮；開了「傷害詳情」小視窗時最下排變成上方的統計格）
     const atBottom = bottom && cy(bottom[0]!) >= 0.85;
