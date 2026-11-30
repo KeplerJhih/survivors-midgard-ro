@@ -213,7 +213,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let resultSeenAt = -Infinity;
   let resultLeftPending = false;
   /** 帶物品途中的結算頁按鈕位置（帶完要點的「再玩一次」）；點了結算按鈕就清掉 */
-  let keepingResult: { x: number; y: number; at: number } | null = null;
+  let keepingResult: { x: number; y: number; at: number; keep?: ScreenAction['keep']; keepTabs?: ScreenAction['keepTabs'] } | null = null;
   let keepForfeit = false;
   let storageFull = false;
   /** 結算頁按了離開卻被「不存放就離開？」退回的次數 */
@@ -653,11 +653,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 帶物品後 8 秒內看到的畫面（確認框、倉庫已滿除外）都當成同一個結算頁，按鈕沿用帶物品前認出的位置
       if (seen && keepingResult && t - keepingResult.at < 8000 && seen.kind !== 'result' && seen.kind !== 'dialog' && seen.kind !== 'storage-full')
       {
-        seen = { kind: 'result', x: keepingResult.x, y: keepingResult.y };
+        // 物品格沿用帶物品前切出的位置：版面不會變，只是焦點移到點過的那格（實機 Maya 死亡結算頁：
+        // 原本在這裡直接放棄，免費 3 件只帶了 1 件）。點過的格子靠位置排除，不會再點（再點＝取消存入）
+        seen = { kind: 'result', x: keepingResult.x, y: keepingResult.y, keep: keepingResult.keep, keepTabs: keepingResult.keepTabs };
         keepingResult.at = t;
-        // 認不出結算頁＝也看不到物品格 → 不再帶（等格數穩定會一直等下去），直接點再玩一次；
         // 之後跳「不存放就離開？」就點仍要離開（退回去會再點到已存入的格子＝取消存入）
-        keepTaken = KEEP_FREE;
         keepForfeit = true;
       }
       // 只有新的取樣才交給處理器（它要求「連續 2 次獨立取樣」成立才點，避免同一份快取被重複計數）
@@ -758,7 +758,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         if (keepStep) {
           log?.info('result: 帶回倉庫', keepStep.what, keepTaken);
           void pointer.tap(keepStep.x, keepStep.y);
-          keepingResult = { x: act.x, y: act.y, at: t };
+          keepingResult = { x: act.x, y: act.y, at: t, keep: keepingResult?.keep && !act.keep?.length ? keepingResult.keep : act.keep, keepTabs: act.keepTabs };
           // 點物品格會跳出物品說明框並留在畫面上，蓋住左側物品格與面板邊框 → 下一次取樣認不出結算頁
           // （實機：帶 1 件後停住，最後被當成別的畫面離開、其餘沒帶）。點一下面板標題列讓說明框消失
           if (keepStep.what === 'item') setTimeout(() => void pointer.tap(0.5, 0.035), 350);

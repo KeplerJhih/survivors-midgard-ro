@@ -1616,6 +1616,39 @@ describe('結算頁帶物品後焦點移走、被誤判成別的畫面', () => {
     expect(taps).toContain('0.47');
   });
 
+  it('帶完 1 件後結算頁認不出（焦點移走）→ 照帶物品前切出的格子位置繼續帶滿 3 件，再點再玩一次', () => {
+    let t = 0;
+    let stage: 'result' | 'after' | 'done' = 'result';
+    const taps: string[] = [];
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const tiles = [0.19, 0.22, 0.26, 0.3, 0.38].map((x) => ({ x, y: 0.85 }));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => true, set: () => {} },
+        // 實機 Maya 死亡結算頁：帶 1 件後版面不變，但認成別的畫面 / 認不出
+        detectScreen: () =>
+          stage === 'result'
+            ? { kind: 'result', x: 0.43, y: 0.94, keep: tiles }
+            : stage === 'after'
+              ? { kind: 'modal', x: 0.5, y: 0.6 }
+              : null,
+        pointer: {
+          tap: async (x) => {
+            taps.push(`${x}`);
+            if (x === 0.19 && stage === 'result') stage = 'after';
+            else if (x === 0.43) stage = 'done';
+          },
+        },
+      },
+    );
+    for (; t < 60000; t += 250) bot.tick();
+    expect(taps.filter((x) => ['0.19', '0.22', '0.26'].includes(x))).toEqual(['0.19', '0.22', '0.26']);
+    expect(taps.at(-1)).toBe('0.43');
+  });
+
   it('之後跳「不存放就離開？」→ 點仍要離開（退回去會點到已存入的格子＝取消存入）', () => {
     let t = 0;
     let stage: 'result' | 'after' | 'confirm' | 'done' = 'result';
