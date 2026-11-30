@@ -610,3 +610,28 @@ describe('結算頁帶回 Kafra 倉庫物品格', () => {
     expect(keepTiles(icons, 1568 / 713)).toEqual([]);
   });
 });
+
+describe('催眠師「你要遺忘哪一招？」', () => {
+  it('實機 Ant Hell（640×291 取樣）：10 張技能卡兩排 → 點卡片下方的「全部保留」，不點任何一張卡（點了＝遺忘那招）', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const R = (kind: 'panel' | 'other', x0: number, y0: number, x1: number, y1: number, fill: number) => ({ kind, x0, y0, x1, y1, fill, luma: 248 });
+    const regions = [
+      R('other', 0.052, 0.137, 0.948, 0.863, 0.44),
+      R('panel', 0.067, 0.261, 0.202, 0.57, 0.84),
+      R('panel', 0.358, 0.261, 0.495, 0.567, 0.67),
+      R('panel', 0.505, 0.261, 0.642, 0.567, 0.63),
+      R('panel', 0.214, 0.306, 0.347, 0.567, 0.8),
+      R('panel', 0.653, 0.306, 0.786, 0.567, 0.82),
+      R('panel', 0.8, 0.306, 0.933, 0.567, 0.76),
+      R('other', 0.252, 0.643, 0.366, 0.79, 0.75),
+      R('other', 0.378, 0.643, 0.495, 0.79, 0.75),
+      R('other', 0.505, 0.643, 0.622, 0.79, 0.73),
+      R('other', 0.634, 0.643, 0.748, 0.79, 0.73),
+    ];
+    const a = decideByLayout(f, regions)!;
+    expect(a.kind).toBe('forget');
+    expect(a.x).toBeCloseTo(0.5, 1);
+    expect(a.y).toBeGreaterThan(0.79);
+    expect(a.y).toBeLessThan(0.863);
+  });
+});

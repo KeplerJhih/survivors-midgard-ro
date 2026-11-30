@@ -731,6 +731,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           // 腐化寶箱預設焦點是 Hel：只有要走 Niflheim 路線時才能按 Enter
           (act.kind !== 'corrupt' || config.karmaRoute === 'niflheim') &&
           act.kind !== 'result' &&
+          // 遺忘招式視窗的預設焦點是第一張技能卡：Enter＝遺忘那招
+          act.kind !== 'forget' &&
           !(act.kind === 'job' && config.jobPath === 'second');
         windowTaps++;
         // 點 / 按 Enter 共 12 次（約 30 秒）視窗都還在：真的視窗早該關了 → 當成誤判，停 20 秒不處理視窗。

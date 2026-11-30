@@ -237,6 +237,19 @@ function decideCore(
   const picker = storagePicker(regions, f.width / f.height);
   if (picker) return { kind: 'storage-full', ...picker };
 
+  // ---- 催眠師「看著我的眼睛…你要遺忘哪一招？」：大面板裡一排排技能卡（每招一張，實機 6＋4 張）＋卡片下方置中小鈕「全部保留」----
+  // 點任何一張卡＝遺忘那招 → 一律點卡片下方的「全部保留」（小鈕切不出來，取卡片底到面板底的中間）。
+  // 實機：被當成結算頁，一直點第二排卡片附近。初始技能最多 4＋3 張、升級 3 張 → 8 張以上才算
+  const forgetBox = regions.find((r) => rw(r) >= 0.7 && rh(r) >= 0.5);
+  if (forgetBox) {
+    const skills = regions.filter((r) => r !== forgetBox && inside(r, forgetBox, 0.005) && rw(r) >= 0.08 && rw(r) <= 0.2 && rh(r) >= 0.1 && rh(r) <= 0.4);
+    // 與「等級要轉給誰？」（被催眠後強制、小卡高 ~0.15、點第一張）區分：遺忘視窗第一排卡片有說明文字，高 ~0.26~0.31
+    if (skills.length >= 8 && rows(skills, 0.06, 0.05).length >= 2 && Math.max(...skills.map(rh)) >= 0.22) {
+      const bottom = Math.max(...skills.map((r) => r.y1));
+      return { kind: 'forget', x: cx(forgetBox), y: (bottom + forgetBox.y1) / 2 };
+    }
+  }
+
   // ---- 腐化寶箱：兩個大小相同、並排、各含一顆按鈕的區塊（卡片偏方，會被歸為 panel 或 card）----
   const boxes = regions.filter((r) => (r.kind === 'panel' || r.kind === 'card') && rw(r) < 0.6 && rh(r) >= 0.2);
   for (const pair of rows(boxes, 0.03, 0.05)) {
