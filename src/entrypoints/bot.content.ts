@@ -1,7 +1,7 @@
 import { createWorkerTicker } from '@/core/background/ticker';
 import { createBot } from '@/core/bot/bot';
 import { createGameSync } from '@/core/bot/game-sync';
-import { readPauseMenu } from '@/core/vision/pause';
+import { levelUpAutoPick, readPauseMenu } from '@/core/vision/pause';
 import { createOverlay } from '@/core/debug/overlay';
 import { createKeyboard } from '@/core/input/keyboard';
 import { createPointer } from '@/core/input/pointer';
@@ -78,6 +78,12 @@ export default defineContentScript({
         // （實機：城鎮明亮石板地讓舊「初始技能」規則把屋頂當成色帶、在城鎮亂點）
         const regions = parseLayout(frame);
         const structural = decideByLayout(frame, regions, undefined, { jobPath: settings.bot.jobPath, corruptPick: settings.bot.karmaRoute === 'niflheim' ? 'left' : 'right' });
+        // 升級選卡：設定要遊戲「隨機選擇」時，不自己挑卡，改勾視窗底部的［隨機選擇］交給遊戲挑
+        // （每局開始遊戲會關掉；暫停選單同步常因開局一直跳升級視窗而失敗）
+        if (structural?.kind === 'level-up' && settings.game.autoPick === 'on') {
+          const box = levelUpAutoPick(frame, regions);
+          if (box && !box.checked) return { kind: 'level-up', x: box.x, y: box.y };
+        }
         if (structural) return structural;
         // 保險：停在暫停選單（同步失敗、誤按 Esc）→ 點「繼續」（同步中 bot 不會呼叫這裡）
         const pause = readPauseMenu(frame, regions);
@@ -119,6 +125,7 @@ export default defineContentScript({
         const frame = sampleUI();
         return frame ? findPortalLabel(frame) : null;
       },
+      autoPickWanted: () => settings.game.autoPick === 'on',
       routeLabel: () => {
         const frame = sampleUI();
         return frame ? findPortalLabel(frame, settings.bot.karmaRoute === 'valhalla' ? VALHALLA_LABEL : NIFLHEIM_LABEL) : null;
@@ -254,6 +261,7 @@ export default defineContentScript({
           legacy: detectScreen(frame),
           label: findPortalLabel(frame),
           route: findPortalLabel(frame, settings.bot.karmaRoute === 'valhalla' ? VALHALLA_LABEL : NIFLHEIM_LABEL),
+          autoPick: levelUpAutoPick(frame, regions),
           indicators: findIndicators(frame),
           regions,
         };

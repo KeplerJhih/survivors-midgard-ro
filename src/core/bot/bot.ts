@@ -90,6 +90,8 @@ export interface BotDeps {
   approachExit?: () => Dir[] | null;
   /** 因果路線傳送門名稱的位置（相對畫面中心，以畫面高度正規化） */
   routeLabel?: () => { x: number; y: number } | null;
+  /** 遊戲的「隨機選擇」要開著（設定 game.autoPick = on）：升級交給遊戲挑，外掛不定時按「1」自己選 */
+  autoPickWanted?: () => boolean;
   /** 「這局打倒過 MVP」跨外掛重新載入保存（頁面不重新整理就還在） */
   wonMvp?: { get(): boolean; set(v: boolean): void };
   /** MVP 入口 / 出口頭上的名稱（淡粉白字，被擋住也看得到）→ 傳送門位置（相對畫面中心、以畫面高度正規化） */
@@ -1015,7 +1017,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       }
       state.dirs = want;
 
-      if (t - lastPick >= config.pickIntervalMs) {
+      if (!deps.autoPickWanted?.() && t - lastPick >= config.pickIntervalMs) {
         lastPick = t;
         state.picks++;
         void keyboard.tap('pick1');

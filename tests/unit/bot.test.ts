@@ -893,6 +893,20 @@ describe('入口開著、畫面上找不到入口（暗色地圖）', () => {
   });
 });
 
+describe('遊戲「隨機選擇」開著時不自己選卡', () => {
+  it('autoPickWanted → 不定時按「1」', () => {
+    let t = 0;
+    const keys: string[] = [];
+    const target = new EventTarget();
+    target.addEventListener('keydown', (e) => keys.push((e as KeyboardEvent).key));
+    const keyboard = createKeyboard(target, { sleep: async () => {} });
+    const bot = createBot({ ...DEFAULT_SETTINGS.bot, enabled: true }, { keyboard, now: () => t, autoPickWanted: () => true });
+    for (; t < 10000; t += 250) bot.tick();
+    expect(keys).not.toContain('1');
+    expect(bot.state.picks).toBe(0);
+  });
+});
+
 describe('入口被一圈障礙擋住', () => {
   it('朝入口名稱走、小地圖位置 10 秒都在原地附近 → 退後再往側邊走一大段（實機 Niflheim Lord of the Dead 卡 2 分鐘）', () => {
     let t = 0;
