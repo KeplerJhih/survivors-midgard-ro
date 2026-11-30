@@ -15,6 +15,8 @@ export interface GameSync {
   /** 每個 tick 呼叫；回傳 true 表示正在同步（bot 應暫停其他行為） */
   tick(now: number, safe: boolean): boolean;
   readonly busy: boolean;
+  /** 除錯：最近一次同步的經過（request / open / adjust:<項目> / closing / ok / fail:<原因> / give-up） */
+  readonly status: string;
 }
 
 export interface GameSyncDeps {
@@ -33,17 +35,20 @@ export function createGameSync({ keyboard, pointer, read, desired, log }: GameSy
   let phaseAt = 0;
   let lastAction = 0;
   let retries = 0;
+  let status = 'idle';
 
   const anyWanted = () => ORDER.some((k) => desired()[k] !== 'keep');
   const finish = (now: number, ok: boolean) => {
     phase = 'idle';
     phaseAt = now;
+    status = ok ? 'ok' : `fail:no-menu(${retries + 1})`;
     if (ok) {
       dirty = false;
       retries = 0;
     } else if (++retries >= 3) {
       dirty = false; // 連續失敗就放棄，等下次觸發
       retries = 0;
+      status = 'give-up';
       log?.warn('game-sync: 讀不到暫停選單，放棄本次同步');
     }
   };
@@ -51,6 +56,10 @@ export function createGameSync({ keyboard, pointer, read, desired, log }: GameSy
   return {
     request() {
       dirty = true;
+      status = 'request';
+    },
+    get status() {
+      return status;
     },
     get busy() {
       return phase !== 'idle';
@@ -59,6 +68,7 @@ export function createGameSync({ keyboard, pointer, read, desired, log }: GameSy
       if (phase === 'idle') {
         if (!dirty || !safe || !anyWanted() || now - phaseAt < 3000) return false;
         log?.info('game-sync: 開暫停選單同步遊戲設定');
+        status = 'open';
         void keyboard.tap('escape');
         phase = 'opening';
         phaseAt = now;
@@ -86,12 +96,14 @@ export function createGameSync({ keyboard, pointer, read, desired, log }: GameSy
         if (idx >= 0) {
           const t = menu.toggles[idx]!;
           log?.info(`game-sync: 切換 ${ORDER[idx]}`);
+          status = `adjust:${ORDER[idx]}`;
           void pointer.tap(t.x, t.y);
           lastAction = now;
           return true;
         }
         void pointer.tap(menu.resume.x, menu.resume.y);
         phase = 'closing';
+        status = 'closing';
         phaseAt = now;
         return true;
       }
