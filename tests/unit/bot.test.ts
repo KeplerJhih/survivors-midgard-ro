@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { createBot } from '@/core/bot/bot';
 import { createKeyboard } from '@/core/input/keyboard';
-import { DEFAULT_SETTINGS, type BotConfig } from '@/core/settings';
+import { DEFAULT_SETTINGS, type BotConfig, type KarmaRoute } from '@/core/settings';
 import type { PortalScan } from '@/core/vision/portal';
 
 function setup(overrides: Partial<BotConfig> = {}, scan?: () => PortalScan | null) {
@@ -215,7 +215,7 @@ describe('MVP 巢穴：勝利後走淡藍出口，不走金色因果路線', () 
     const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
     const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
     const bot = createBot(
-      { ...DEFAULT_SETTINGS.bot, enabled: true, niflheimRoute: false, mode: 'circle' },
+      { ...DEFAULT_SETTINGS.bot, enabled: true, karmaRoute: 'off', mode: 'circle' },
       {
         keyboard,
         now: () => t,
@@ -390,7 +390,7 @@ describe('視窗辨識失敗的備援（與畫面大小無關）', () => {
     target.addEventListener('keydown', (e) => sent.push((e as KeyboardEvent).code));
     const keyboard = createKeyboard(target, { sleep: async () => {} });
     const bot = createBot(
-      { ...DEFAULT_SETTINGS.bot, enabled: true, niflheimRoute: false },
+      { ...DEFAULT_SETTINGS.bot, enabled: true, karmaRoute: 'off' },
       { keyboard, now: () => t, detectScreen: () => ({ kind: 'corrupt', x: 0.7, y: 0.8 }), pointer: { tap: async () => {} } },
     );
     for (; t < 20000; t += 250) bot.tick();
@@ -938,7 +938,7 @@ describe('誤判的視窗（點不掉）', () => {
 });
 
 describe('因果路線傳送門（打完 MVP 後走 Niflheim）', () => {
-  const win = (niflheimRoute: boolean, red: boolean) => {
+  const win = (karmaRoute: KarmaRoute, red: boolean) => {
     let t = 0;
     let digit = 0;
     let frozenClock = false;
@@ -946,7 +946,7 @@ describe('因果路線傳送門（打完 MVP 後走 Niflheim）', () => {
     const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
     const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
     const bot = createBot(
-      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle', niflheimRoute },
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle', karmaRoute },
       {
         keyboard,
         now: () => t,
@@ -975,18 +975,24 @@ describe('因果路線傳送門（打完 MVP 後走 Niflheim）', () => {
   };
 
   it('設定 Niflheim、看得到紅色傳送門 → 走向它，不走出口', () => {
-    const { bot } = win(true, true);
+    const { bot } = win('niflheim', true);
+    expect(bot.state.activity).toBe('enter');
+    expect(bot.state.dirs).toEqual(['left']);
+  });
+
+  it('設定 Valhalla、看得到路線傳送門名稱 → 走向它', () => {
+    const { bot } = win('valhalla', true);
     expect(bot.state.activity).toBe('enter');
     expect(bot.state.dirs).toEqual(['left']);
   });
 
   it('設定不走路線 → 照舊走出口（紅色傳送門不理）', () => {
-    const { bot } = win(false, true);
+    const { bot } = win('off', true);
     expect(bot.state.dirs).toEqual(['right']);
   });
 
   it('設定 Niflheim 但沒有紅色傳送門（沒開過腐化寶箱）→ 等一下確認後走出口', () => {
-    const { bot, run } = win(true, false);
+    const { bot, run } = win('niflheim', false);
     expect(bot.state.dirs).toEqual([]); // 出口已在畫面上、還沒看到紅門 → 先原地等
     run(5000);
     expect(bot.state.dirs).toEqual(['right']);
@@ -1118,7 +1124,7 @@ describe('勝利後出口光時有時無', () => {
     const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
     const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
     const bot = createBot(
-      { ...DEFAULT_SETTINGS.bot, enabled: true, niflheimRoute: false, mode: 'circle' },
+      { ...DEFAULT_SETTINGS.bot, enabled: true, karmaRoute: 'off', mode: 'circle' },
       {
         keyboard,
         now: () => t,
@@ -1652,7 +1658,7 @@ describe('巢穴：時鐘剛停住首領就出現（載入後立刻開打）', (
     const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
     const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
     const bot = createBot(
-      { ...DEFAULT_SETTINGS.bot, enabled: true, niflheimRoute: false },
+      { ...DEFAULT_SETTINGS.bot, enabled: true, karmaRoute: 'off' },
       {
         keyboard,
         now: () => t,

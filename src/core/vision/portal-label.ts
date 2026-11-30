@@ -32,6 +32,17 @@ export const NIFLHEIM_LABEL: LabelStyle = {
   toPortal: 0.125,
 };
 
+/**
+ * Valhalla 因果路線傳送門的名稱「傳送門：Valhalla」：col = (1.0, 0.92, 0.6).lightened(0.35) → (255,242,189)，
+ * G ≈ 0.95R、B ≈ 0.74R（金色）。出口名稱淡粉白 B ≈ R、Niflheim 紅 G ≈ 0.48R → 都不會重疊。
+ * 高度與 Niflheim 相同（_spawn_kportal 4.5）→ toPortal 沿用。顏色依原始碼推算，尚未實機取樣
+ */
+export const VALHALLA_LABEL: LabelStyle = {
+  match: (r, g, b) => r >= 140 && g >= 0.88 * r && g <= 0.99 * r && b >= 0.62 * r && b <= 0.84 * r,
+  core: (r, g, b) => r >= 235 && g >= 0.9 * r && b >= 0.66 * r && b <= 0.8 * r,
+  toPortal: 0.125,
+};
+
 /** HUD 區（左上角色面板、右側小地圖 / 任務 / 傷害面板、下方技能列） */
 const HUD = [
   { x0: 0, y0: 0, x1: 0.24, y1: 0.2 },

@@ -1,6 +1,8 @@
 import type { MoveMode } from './movement/strategies';
 import type { AltarId } from './vision/minimap';
 
+export type KarmaRoute = 'niflheim' | 'valhalla' | 'off';
+
 export interface BotConfig {
   enabled: boolean;
   mode: MoveMode;
@@ -27,10 +29,12 @@ export interface BotConfig {
   altars: Partial<Record<AltarId, boolean>>;
   /**
    * 因果路線（core/karma.gd）：打完 MVP 後除了「返回地圖」還會多一個路線傳送門，進去打更難的路線 MVP。
-   * 開＝腐化寶箱選 Hel（因果偏暗才會出現紅色 Niflheim 傳送門）、打完 MVP 走進紅色傳送門；
-   * 關＝腐化寶箱選 Valhalla（生存優先）、只走「返回地圖」
+   * 遊戲只開因果偏向那一側的傳送門：開腐化寶箱（Hel）偏 Niflheim、淨化偏 Valhalla。
+   * niflheim＝寶箱選 Hel、走紅色「傳送門：Niflheim」（墮落的 Randgris）；
+   * valhalla＝寶箱淨化、走金色「傳送門：Valhalla」（Valkyrie Reginleif）；
+   * off＝寶箱淨化（生存優先）、只走「返回地圖」
    */
-  niflheimRoute: boolean;
+  karmaRoute: KarmaRoute;
   /** 走向地上貴重掉落物的光柱（卡片等；吸取範圍小，要走到旁邊才撿得到） */
   seekLoot: boolean;
 }
@@ -80,7 +84,7 @@ export const DEFAULT_SETTINGS: Settings = {
     jobPath: 'first',
     altars: { yggdrasil: true },
     seekLoot: true,
-    niflheimRoute: true,
+    karmaRoute: 'niflheim',
   },
 };
 
@@ -90,10 +94,19 @@ export function mergeSettings(raw: unknown): Settings {
   const bot = (p.bot && typeof p.bot === 'object' ? p.bot : {}) as Partial<BotConfig>;
   const game = (p.game && typeof p.game === 'object' ? p.game : {}) as Partial<GameToggles>;
   const altars = bot.altars && typeof bot.altars === 'object' ? bot.altars : {};
+  // 舊版開關 niflheimRoute（true＝Niflheim、false＝不走路線）→ karmaRoute
+  const { niflheimRoute, ...rest } = bot as Partial<BotConfig> & { niflheimRoute?: unknown };
+  const karmaRoute: KarmaRoute | undefined =
+    rest.karmaRoute ?? (niflheimRoute === false ? 'off' : niflheimRoute === true ? 'niflheim' : undefined);
   return {
     ...DEFAULT_SETTINGS,
     ...p,
-    bot: { ...DEFAULT_SETTINGS.bot, ...bot, altars: { ...DEFAULT_SETTINGS.bot.altars, ...altars } },
+    bot: {
+      ...DEFAULT_SETTINGS.bot,
+      ...rest,
+      ...(karmaRoute ? { karmaRoute } : {}),
+      altars: { ...DEFAULT_SETTINGS.bot.altars, ...altars },
+    },
     game: { ...DEFAULT_SETTINGS.game, ...game },
   };
 }

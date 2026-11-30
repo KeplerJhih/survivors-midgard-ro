@@ -18,4 +18,12 @@ describe('mergeSettings', () => {
     expect(DEFAULT_SETTINGS.bot.enabled).toBe(false);
     expect(DEFAULT_SETTINGS.bot.seekObjects).toBe(false);
   });
+
+  it('因果路線：預設 Niflheim；舊版開關 niflheimRoute 轉成新設定', () => {
+    expect(DEFAULT_SETTINGS.bot.karmaRoute).toBe('niflheim');
+    expect(mergeSettings({ bot: { niflheimRoute: false } }).bot.karmaRoute).toBe('off');
+    expect(mergeSettings({ bot: { niflheimRoute: true } }).bot.karmaRoute).toBe('niflheim');
+    expect(mergeSettings({ bot: { karmaRoute: 'valhalla', niflheimRoute: true } }).bot.karmaRoute).toBe('valhalla');
+    expect('niflheimRoute' in mergeSettings({ bot: { niflheimRoute: false } }).bot).toBe(false);
+  });
 });

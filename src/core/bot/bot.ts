@@ -48,6 +48,8 @@ export interface BotState {
   enterSrc: string;
   /** 除錯：最近一次看到首領時的巢穴判定條件（各項為「距今多少 ms」） */
   lair?: Record<string, number | boolean>;
+  /** 除錯：最近一次辨識到視窗卻不處理的原因 */
+  screenGate?: { kind: string; running: boolean; town: boolean; hudResult: boolean; muted: boolean; sync: boolean };
   /** 距上次讀到小地圖幾毫秒（除錯用） */
   mmAge: number;
   /** 最近 10 次視窗處理（除錯用：辨識成什麼、點哪裡、怎麼點） */
@@ -423,11 +425,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     frozen: throttle(INTERVAL.clock, () => (deps.clockGlyph ? clock.update(deps.clockGlyph(), now()) : false), false),
     approach: throttle(INTERVAL.swirl, () => deps.approachSwirl?.() ?? null, null as Dir[] | null),
     exit: throttle(INTERVAL.swirl, () => deps.approachExit?.() ?? null, null as Dir[] | null),
-    // 紅色 Niflheim 因果路線傳送門（沒有指示器）：看頭上的紅色名稱；連續 2 次看到才算
+    // 因果路線傳送門（沒有指示器）：看頭上的名稱（Niflheim 紅、Valhalla 金）；連續 2 次看到才算
     kportal: throttle(
       INTERVAL.portal,
       () => {
-        const d = config.niflheimRoute ? deps.routeLabel?.() ?? null : null;
+        const d = config.karmaRoute !== 'off' ? deps.routeLabel?.() ?? null : null;
         kSeen = d ? kSeen + 1 : 0;
         return d && kSeen >= 2 ? dirsFromAngle(Math.atan2(-d.y, d.x)) : null;
       },
@@ -455,7 +457,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let kWaitSince: number | null = null;
   let kSeen = 0;
   const routeApproach = (t: number): Dir[] | null => {
-    if (!config.niflheimRoute) return null;
+    if (config.karmaRoute === 'off') return null;
     const k = sense.kportal.get(t);
     if (k) {
       lastK = { dirs: k, at: t };
@@ -644,6 +646,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       sense.vitals.get(t);
       const resultWithHud = rawSeen?.kind === 'result' && !!deps.readHp && t - hpSeenAt < 1500;
       let seen = gameRunning || hudGone || resultWithHud || t < screenMuteUntil ? null : rawSeen;
+      if (rawSeen && !seen)
+        state.screenGate = { kind: rawSeen.kind, running: gameRunning, town: hudGone, hudResult: resultWithHud, muted: t < screenMuteUntil, sync: !!deps.gameSync?.busy };
       // 結算頁帶物品途中：點了物品格後遊戲把焦點移到那格，「選擇目的地」的焦點藍框消失、底排又切不出來
       // → 結算頁被誤判成別的畫面（實機：判成選地圖、點了「前往 Prontera」進城鎮）。
       // 帶物品後 8 秒內看到的畫面（確認框、倉庫已滿除外）都當成同一個結算頁，按鈕沿用帶物品前認出的位置
@@ -718,7 +722,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           windowTaps >= TAPS_BEFORE_ENTER &&
           windowTaps % 2 === 1 &&
           // 腐化寶箱預設焦點是 Hel：只有要走 Niflheim 路線時才能按 Enter
-          (act.kind !== 'corrupt' || config.niflheimRoute) &&
+          (act.kind !== 'corrupt' || config.karmaRoute === 'niflheim') &&
           act.kind !== 'result' &&
           !(act.kind === 'job' && config.jobPath === 'second');
         windowTaps++;

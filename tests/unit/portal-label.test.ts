@@ -75,3 +75,21 @@ describe('findPortalLabel（Niflheim 因果路線傳送門名稱）', () => {
     expect(findPortalLabel(frame((set) => text(set, 300, 150, 8, [240, 140, 100])), NIFLHEIM_LABEL)).toBeNull();
   });
 });
+
+describe('findPortalLabel（Valhalla 因果路線傳送門名稱）', () => {
+  it('金色名稱 (255,242,189)（原始碼推算）→ 找到；出口、Niflheim 的認法都不會認成自己', async () => {
+    const { VALHALLA_LABEL, NIFLHEIM_LABEL } = await import('@/core/vision/portal-label');
+    const f = frame((set) => text(set, 431, 93, 7, [255, 242, 189]));
+    const p = findPortalLabel(f, VALHALLA_LABEL)!;
+    expect(p).not.toBeNull();
+    expect(p.y).toBeCloseTo(100 / H - 0.5 + 0.125, 2);
+    expect(findPortalLabel(f)).toBeNull();
+    expect(findPortalLabel(f, NIFLHEIM_LABEL)).toBeNull();
+  });
+
+  it('出口的淡粉白、Niflheim 的紅色名稱不算 Valhalla', async () => {
+    const { VALHALLA_LABEL } = await import('@/core/vision/portal-label');
+    expect(findPortalLabel(frame((set) => text(set, 400, 93, 8, [255, 229, 255])), VALHALLA_LABEL)).toBeNull();
+    expect(findPortalLabel(frame((set) => text(set, 400, 93, 8, [229, 109, 122])), VALHALLA_LABEL)).toBeNull();
+  });
+});
