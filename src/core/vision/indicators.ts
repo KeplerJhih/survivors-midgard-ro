@@ -25,6 +25,8 @@ export interface Indicator {
   size: number;
   /** 只靠「下方有距離數字」認出的頭像圓盤（MVP 入口 / 出口；一般戰鬥中不追，避免陰影＋白字誤判） */
   face?: boolean;
+  /** 圓盤不在畫面邊緣帶（真的指示圓盤一律畫在邊緣；畫面中間的是怪物、地面裝飾等誤判） */
+  inner?: boolean;
 }
 
 /** 大於此直徑（/H）視為大圓盤：傳送門或任務 */
@@ -144,6 +146,7 @@ export function findIndicators(f: Frame): Indicator[] {
       icon,
       size: portalFace ? Math.max(size, LARGE_DISC) : size,
       ...(portalFace ? { face: true } : {}),
+      ...(nearEdge ? {} : { inner: true }),
     });
   }
   return out;

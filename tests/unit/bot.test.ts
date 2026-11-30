@@ -622,6 +622,37 @@ describe('MVP 入口在畫面外', () => {
   });
 });
 
+describe('入口開著：畫面中間的大圓盤不是指示圓盤', () => {
+  it('大圓盤不在邊緣（inner）→ 不追它，改走入口光（實機 Ant Hell：紅色海星怪被當成指示圓盤，繞 2 分鐘）', () => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        approachSwirl: () => ['up'],
+        findIndicators: () => [{ kind: 'target', x: 0, y: 0.25, icon: [181, 138, 111], size: 0.08, inner: true }],
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(5000);
+    frozenClock = true;
+    run(6000);
+    expect(bot.state.activity).toBe('enter');
+    expect(bot.state.dirs).toEqual(['up']);
+  });
+});
+
 describe('追目標撞牆', () => {
   it('按著方向鍵、小地圖位置 2 秒沒動 → 轉 90° 繞路；有在動就照直走', () => {
     let t = 0;

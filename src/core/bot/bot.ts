@@ -401,7 +401,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       () => {
         const list = deps.findIndicators?.() ?? null;
         if (!list) return null;
-        return steerToIndicator(list.filter((i) => i.size >= LARGE_DISC).map((i) => ({ ...i, kind: 'target' as const })));
+        // 入口 / 出口指示圓盤只畫在畫面邊緣（ui/chest_pointer.gd）→ 畫面中間的大圓盤不算
+        // （實機 Ant Hell：入口光就在畫面上，紅色海星怪、任務「!」被當成指示圓盤，方向亂跳、繞了 2 分鐘才進入口）
+        return steerToIndicator(list.filter((i) => i.size >= LARGE_DISC && !i.inner).map((i) => ({ ...i, kind: 'target' as const })));
       },
       null as Dir[] | null,
     ),
