@@ -729,16 +729,12 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         state.lastScreen = act.kind;
         // 點了幾次視窗還在（畫面大小不同時按鈕位置可能算偏）→ 與點擊交替按 Enter（預設焦點按鈕）。
         // 腐化寶箱（預設焦點 Hel）、結算頁（焦點不一定是再玩一次）、轉職選右邊（預設焦點是左邊）不按
-        // 結算頁按了離開卻跳「不存放就離開？」＝遊戲說還能帶（只有打倒過 MVP 才會跳）
-        // 實機：重新整理頁面後外掛不知道打倒過 MVP → 不帶、一直在結算頁與這個視窗間來回
-        // → 補上旗標，退回後就去帶；帶了還一直被退回（點沒生效）→ 第 3 次起點「仍要離開」
+        // 結算頁按了離開卻跳「不存放就離開？」：打倒過 MVP（免費帶 3 件）、沒打倒（付 zeny 帶 1 件）都會跳 →
+        // 不能再當成「打倒過 MVP」（實機：沒打倒 MVP 的結算頁被當成免費，花了約 20 萬 zeny 帶 3 件紫裝）。
+        // 不知道打倒過 MVP 就直接離開，不付錢帶；知道打倒過才退回去帶，帶了還一直被退回 → 第 3 次起點「仍要離開」
         const bounced = act.kind === 'dialog' && resultLeftPending && !storageFull;
-        if (bounced) {
-          resultBounces++;
-          if (!wonMvpThisRun) log?.info('result: 被退回＝打倒過 MVP，補帶物品');
-          setWon(true);
-        }
-        const wantLeave = act.kind === 'dialog' && resultLeftPending && (storageFull || resultBounces >= 3 || keepForfeit);
+        if (bounced) resultBounces++;
+        const wantLeave = act.kind === 'dialog' && resultLeftPending && (storageFull || resultBounces >= 3 || keepForfeit || !wonMvpThisRun);
         const leaveAnyway = wantLeave && !!act.alt;
         // 要離開時不按 Enter：「不存放就離開？」預設焦點是重新選擇，Enter＝退回結算頁
         // （實機：確認框只認出一顆按鈕 → leaveAnyway 不成立 → 每次都按 Enter 退回，無限來回）

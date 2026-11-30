@@ -1597,10 +1597,11 @@ describe('「不存放就離開？」退回結算頁', () => {
     return { taps, won: store.v };
   };
 
-  it('不知道打倒過 MVP（重新整理後）→ 被退回＝能帶 → 補上旗標、帶 3 件', () => {
+  it('不知道打倒過 MVP → 被退回不代表能免費帶（沒打倒也會跳、要付 zeny）→ 點仍要離開，不帶', () => {
     const { taps, won } = run(false);
-    expect(won).toBe(true);
-    expect(taps.slice(0, 5)).toEqual(['0.47', '0.45', '0.3', '0.34', '0.38']);
+    expect(won).toBe(false);
+    expect(taps.slice(0, 2)).toEqual(['0.47', '0.6']);
+    expect(taps).not.toContain('0.3');
   });
 
   it('辨識把右邊「仍要離開」當成主要按鈕（焦點藍框沒認到）→ 被退回時仍點左邊「重新選擇」', () => {
@@ -1646,7 +1647,7 @@ describe('「不存放就離開？」退回結算頁', () => {
       {
         keyboard,
         now: () => t,
-        wonMvp: { get: () => false, set: () => {} },
+        wonMvp: { get: () => true, set: () => {} },
         // 實機 Ant Hell 死亡結算頁：「不存放就離開？」只認出 0.588（仍要離開）
         detectScreen: () =>
           stage === 'confirm' ? { kind: 'dialog', x: 0.588, y: 0.54 } : { kind: 'result', x: 0.454, y: 0.925 },
