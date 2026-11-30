@@ -893,6 +893,42 @@ describe('入口開著、畫面上找不到入口（暗色地圖）', () => {
   });
 });
 
+describe('入口被一圈障礙擋住', () => {
+  it('朝入口名稱走、小地圖位置 10 秒都在原地附近 → 退後再往側邊走一大段（實機 Niflheim Lord of the Dead 卡 2 分鐘）', () => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    let k = 0;
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        portalLabel: () => (frozenClock ? { x: 0.2, y: -0.2 } : null), // 右上
+        // 在 3 px 內來回（短繞路有動、但沒離開）
+        readMinimap: () => ({ player: { x: 100 + ((k++ >> 3) % 2) * 3, y: 100 }, boss: null, altars: [] }),
+      },
+    );
+    for (; t < 5000; t += 250) bot.tick();
+    frozenClock = true;
+    // 退後＝與右上相反的左下，要連續走滿約 1 秒（一般繞路只會走單一分量或轉 90°）
+    let run = 0;
+    let best = 0;
+    for (; t < 30000; t += 250) {
+      bot.tick();
+      run = bot.state.dirs.join('+') === 'left+down' ? run + 1 : 0;
+      if (t > 8000) best = Math.max(best, run);
+    }
+    expect(best).toBeGreaterThanOrEqual(4);
+  });
+});
+
 describe('入口名稱時有時無', () => {
   it('名稱每 3 次取樣有 1 次被擋住 → 一直朝名稱方向走，不改去別的方向', () => {
     let t = 0;

@@ -129,6 +129,11 @@ const STUCK_MS = 1500;
 // 先短後長（0.9 → 1.8 → 2.7 → 3.6 秒，左右輪流）：缺口常在旁邊一點點（實機：Glast Heim 兩座塔之間，
 // 往下 0.7 秒再往右就過；原本 2/4/6 秒一繞就繞過頭，上下來回 12 秒都沒試到缺口）
 const DETOUR_MS = 900;
+/** 走向入口 / 出口時，小地圖位置一直在半徑 ESCAPE_RADIUS_PX 內打轉超過這麼久 → 退後再往側邊走一大段（短繞路脫不了困） */
+const ESCAPE_MS = 10000;
+const ESCAPE_RADIUS_PX = 6;
+const ESCAPE_BACK_MS = 1200;
+const ESCAPE_SIDE_MS = 2500;
 /** 小地圖上移動超過這麼多像素才算有在走；按著方向鍵 MINIMAP_STUCK_MS 都沒超過＝撞牆 */
 const MINIMAP_MOVE_PX = 2;
 /** 祭壇：小地圖上離祭壇中心這麼近就站著等觸發；多久沒成功就放棄 */
@@ -256,6 +261,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let mmSeenAt = -Infinity;
   /** 小地圖位置真正變化的時間（不因切換動作而重設；判斷「遊戲被暫停」用） */
   let mmChangedAt = -Infinity;
+  /** 脫困：小地圖位置的錨點（離開半徑才更新）與時間；排好的脫困動作 */
+  let escAnchor: { x: number; y: number } | null = null;
+  let escAnchorAt = -Infinity;
+  let escapeQueue: { dirs: Dir[]; until: number }[] = [];
+  let escapeCw = false;
   /** 祭壇：最近讀到的小地圖、目前要去的祭壇與放棄清單 */
   let mmLast: MinimapRead | null = null;
   /** 時間剛停住（入口剛開）時玩家在小地圖上的位置：入口一定生在這附近 4~6.5 單位內（mvp_raid.gd _portal_point） */
@@ -389,6 +399,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         mmLast = m;
         state.altars = (m.altars ?? []).map((a) => a.id);
         state.runner = !!m.runner;
+        if (!escAnchor || Math.hypot(m.player.x - escAnchor.x, m.player.y - escAnchor.y) > ESCAPE_RADIUS_PX) {
+          escAnchor = m.player;
+          escAnchorAt = now();
+        }
         if (!mmPos || Math.hypot(m.player.x - mmPos.x, m.player.y - mmPos.y) > MINIMAP_MOVE_PX) {
           mmPos = m.player;
           mmMovedAt = now();
@@ -948,7 +962,27 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 找出口時原本完全不繞路 → 實機 Niflheim 巢穴：出口指示在下、角色被樹擋住，原地推了好幾分鐘。
       // 找出口改成只看小地圖、而且要卡更久（5 秒）才繞（巢穴畫面本來就靜止，不看畫面靜止）
       const exitHold = activity === 'enter' && exitSeek;
-      if (activity !== 'dodge' && activity !== 'flee') {
+      // 入口 / 出口被一圈樹幹、房子擋住（實機 Niflheim「Lord of the Dead」入口：一直朝名稱推，短繞路 0.9~3.6 秒繞不出去，
+      // 卡 2 分鐘以上）→ 位置 10 秒都在小範圍內 → 退後 1.2 秒、再往側邊 2.5 秒（左右輪流），之後交回原本的走法
+      while (escapeQueue.length && t >= escapeQueue[0]!.until) escapeQueue.shift();
+      if (activity !== 'enter') escapeQueue = [];
+      // 只在朝明確目標走時（名稱 / 指示圓盤 / 入口光 / 找出口）；回入口位置、繞圈找入口本來就在原地附近，不算卡住
+      else if (
+        !escapeQueue.length && want.length && t - mmSeenAt < 1000 && t - escAnchorAt >= ESCAPE_MS &&
+        (exitHold || /^(label|pointer|glow)/.test(state.enterSrc))
+      ) {
+        escapeCw = !escapeCw;
+        const back = want.map((d) => TURN.cw[TURN.cw[d]]);
+        const side = want.map((d) => TURN[escapeCw ? 'cw' : 'ccw'][d]);
+        escapeQueue = [
+          { dirs: back, until: t + ESCAPE_BACK_MS },
+          { dirs: side, until: t + ESCAPE_BACK_MS + ESCAPE_SIDE_MS },
+        ];
+        escAnchorAt = t;
+        log?.info('enter: 一直在原地附近打轉，退後再往側邊走', escapeQueue);
+      }
+      if (escapeQueue.length) want = escapeQueue[0]!.dirs;
+      else if (activity !== 'dodge' && activity !== 'flee') {
         // 繞完之後原方向要重新試一段才算卡住：繞路本身也撞牆時，靜止 / 小地圖不動的計時從繞路前就開始，
         // 一繞完立刻又判卡住 → 永遠不走原方向（實機：Glast Heim 樹籬迷宮，指示器在左，只上下來回）
         const stuck =
