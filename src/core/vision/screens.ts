@@ -40,6 +40,8 @@ export interface ScreenAction {
   keepTabs?: { x: number; y: number; pressed: boolean }[];
   /** 兩顆按鈕的確認框：另一顆（倉庫已滿時「不存放就離開？」要點的「仍要離開」） */
   alt?: { x: number; y: number };
+  /** 升級視窗：要點的是底部未勾的［隨機選擇］（不是卡片） */
+  autoPick?: true;
 }
 
 const isLight = (r: number, g: number, b: number) =>

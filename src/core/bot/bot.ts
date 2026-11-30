@@ -50,6 +50,11 @@ export interface BotState {
   lair?: Record<string, number | boolean>;
   /** 除錯：時鐘是否在走（遊戲設定同步要它成立才會開始） */
   clockTicking?: boolean;
+  /**
+   * 這局遊戲的「隨機選擇」：on＝在暫停選單讀到已勾；off＝讀到沒勾，或跳出升級視窗（開著就不會跳）；
+   * ?＝新的一局開始後還沒確認（遊戲每局會關掉）
+   */
+  autoPick?: 'on' | 'off' | '?';
   /** 除錯：遊戲設定同步的狀態（見 GameSync.status） */
   sync?: string;
   /** 除錯：最近一次辨識到視窗卻不處理的原因 */
@@ -207,6 +212,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let stillInRun: boolean | null = null;
   let lastEnter = -Infinity;
   let lastSyncRequest = -Infinity;
+  let lastAutoPickSeen: boolean | null = null;
   /** 這局打倒過 MVP（結算頁可免費帶 3 件回倉庫）、已帶幾件 */
   // 重新載入外掛時沿用（實機：打倒 MVP 後更新外掛 → 結算頁不知道能免費帶 3 件，一件都沒帶）
   let wonMvpThisRun = deps.wonMvp?.get() ?? false;
@@ -813,7 +819,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         }
         // 初始技能選完＝新的一局開始；「隨機選擇」每局會被遊戲重設 → 重新同步。
         // 升級三張普通卡也會被判成初始技能 → 限制頻率，避免對局中一直開暫停選單
+        // 升級視窗出現＝隨機選擇沒開（開著遊戲會自己挑、不跳視窗）
+        if (act.kind === 'level-up') state.autoPick = 'off';
         if (act.kind === 'start-skill' && t - lastSyncRequest >= SYNC_REQUEST_GAP) {
+          state.autoPick = '?';
+          lastAutoPickSeen = null;
           lastSyncRequest = t;
           deps.gameSync?.request();
         }
@@ -860,6 +870,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 遊戲設定同步：只在對局中（時鐘已定位）且沒有視窗時開始
       state.clockTicking = clock.ticking;
       state.sync = deps.gameSync?.status;
+      const seenAp = deps.gameSync?.autoPickSeen;
+      if (seenAp !== undefined && seenAp !== null && seenAp !== lastAutoPickSeen) {
+        lastAutoPickSeen = seenAp;
+        state.autoPick = seenAp ? 'on' : 'off';
+      }
       const syncing = deps.gameSync?.tick(t, !seen && clock.ticking) ?? false;
       if (syncing) {
         for (const d of DIRS) keyboard.up(d);

@@ -17,6 +17,8 @@ export interface GameSync {
   readonly busy: boolean;
   /** 除錯：最近一次同步的經過（request / open / adjust:<項目> / closing / ok / fail:<原因> / give-up） */
   readonly status: string;
+  /** 最近一次在暫停選單上讀到的「隨機選擇」勾選狀態（讀到才有值；確認勾上＝true） */
+  readonly autoPickSeen: boolean | null;
 }
 
 export interface GameSyncDeps {
@@ -39,6 +41,7 @@ export function createGameSync({ keyboard, pointer, read, desired, log }: GameSy
   let lastAction = 0;
   let retries = 0;
   let status = 'idle';
+  let autoPickSeen: boolean | null = null;
 
   const anyWanted = () => ORDER.some((k) => desired()[k] !== 'keep');
   const finish = (now: number, ok: boolean) => {
@@ -61,9 +64,14 @@ export function createGameSync({ keyboard, pointer, read, desired, log }: GameSy
     request() {
       dirty = true;
       status = 'request';
+      // 新的一局遊戲會關掉隨機選擇 → 上一局讀到的不算
+      autoPickSeen = null;
     },
     get status() {
       return status;
+    },
+    get autoPickSeen() {
+      return autoPickSeen;
     },
     get busy() {
       return phase !== 'idle';
@@ -95,6 +103,7 @@ export function createGameSync({ keyboard, pointer, read, desired, log }: GameSy
           return true;
         }
         if (now - lastAction < 500) return true;
+        if (menu.toggles[0]) autoPickSeen = menu.toggles[0].checked;
         const want = desired();
         const idx = ORDER.findIndex((k, i) => want[k] !== 'keep' && menu.toggles[i] && menu.toggles[i]!.checked !== (want[k] === 'on'));
         if (idx >= 0) {

@@ -124,4 +124,13 @@ describe('createGameSync 失敗處理', () => {
     }
     expect(toggles[0]!.checked).toBe(true);
   });
+
+  it('autoPickSeen：讀到選單後反映「隨機選擇」狀態；request()（新的一局）清掉', () => {
+    const s = setup([false, false, false], { autoPick: 'on', holdLevels: 'keep', holdChests: 'keep' });
+    expect(s.sync.autoPickSeen).toBeNull();
+    run(s.sync);
+    expect(s.sync.autoPickSeen).toBe(true);
+    s.sync.request();
+    expect(s.sync.autoPickSeen).toBeNull();
+  });
 });

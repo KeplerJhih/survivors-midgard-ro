@@ -82,7 +82,7 @@ export default defineContentScript({
         // （每局開始遊戲會關掉；暫停選單同步常因開局一直跳升級視窗而失敗）
         if (structural?.kind === 'level-up' && settings.game.autoPick === 'on') {
           const box = levelUpAutoPick(frame, regions);
-          if (box && !box.checked) return { kind: 'level-up', x: box.x, y: box.y };
+          if (box && !box.checked) return { kind: 'level-up', x: box.x, y: box.y, autoPick: true };
         }
         if (structural) return structural;
         // 保險：停在暫停選單（同步失敗、誤按 Esc）→ 點「繼續」（同步中 bot 不會呼叫這裡）
