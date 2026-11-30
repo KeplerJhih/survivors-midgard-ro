@@ -968,6 +968,57 @@ describe('誤判的視窗（點不掉）', () => {
   });
 });
 
+describe('巢穴勝利後找出口被擋住', () => {
+  const lair = (moving: boolean) => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let bar = 0;
+    let p = { x: 50, y: 50 };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle', karmaRoute: 'off' },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        bossBar: () => bar,
+        readMinimap: () => ({ player: { ...p }, boss: null }),
+        approachSwirl: () => ['up'],
+        approachExit: () => ['down'],
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) {
+        t += 250;
+        if (moving) p = { x: p.x, y: p.y + 1 };
+        bot.tick();
+      }
+    };
+    run(4000);
+    frozenClock = true;
+    run(5000);
+    bar = 0.003;
+    for (let i = 0; i < 20; i++) (bar -= 0.0001), run(500);
+    bar = 0;
+    const seen: string[] = [];
+    for (let i = 0; i < 40; i++) run(250), seen.push(bot.state.dirs.join('+'));
+    return seen;
+  };
+
+  it('小地圖位置 5 秒以上沒動（被樹擋住）→ 往側邊繞（實機 Niflheim 巢穴原地推了好幾分鐘）', () => {
+    expect(lair(false).some((d) => d !== 'down')).toBe(true);
+  });
+
+  it('有在移動 → 照出口方向直走，不繞', () => {
+    expect(lair(true).every((d) => d === 'down')).toBe(true);
+  });
+});
+
 describe('巢穴勝利後低血量', () => {
   it('時間還停著（還在巢穴）、HP 條變紅 → 仍走向出口，不原地撤退（實機 Niflheim 巢穴 HP 10%，出口就在旁邊卻一直撤退）', () => {
     let t = 0;

@@ -138,6 +138,8 @@ const SEARCH_SEG_MS = 600;
 /** 入口指示圓盤短暫消失時沿最後方向走多久 */
 const POINTER_COAST_MS = 3000;
 const MINIMAP_STUCK_MS = 2000;
+/** 找出口時小地圖位置這麼久沒動才繞路（平常不繞：轉 90° 可能擦過因果路線傳送門） */
+const EXIT_STUCK_MS = 5000;
 /** 小地圖相鄰兩次讀數距離超過這麼多 px＝換地圖（走路每 0.4 秒只移動幾 px） */
 const MAP_JUMP_PX = 15;
 /** 備援 Enter 的最短間隔 */
@@ -936,12 +938,15 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       if (!state.dirs.length || state.activity !== activity) mmMovedAt = Math.max(mmMovedAt, t);
       // 一般走位 / 撤退 / 風箏也會撞牆（實機：走位圖形照時間按鍵，撞牆就一直推著牆）→ 一律繞路。
       // 例外：閃避與逃離催眠師（方向不能被改）、找出口（巢穴開闊，轉 90° 反而可能擦過因果路線傳送門）
-      if (activity !== 'dodge' && activity !== 'flee' && !(activity === 'enter' && exitSeek)) {
+      // 找出口時原本完全不繞路 → 實機 Niflheim 巢穴：出口指示在下、角色被樹擋住，原地推了好幾分鐘。
+      // 找出口改成只看小地圖、而且要卡更久（5 秒）才繞（巢穴畫面本來就靜止，不看畫面靜止）
+      const exitHold = activity === 'enter' && exitSeek;
+      if (activity !== 'dodge' && activity !== 'flee') {
         // 繞完之後原方向要重新試一段才算卡住：繞路本身也撞牆時，靜止 / 小地圖不動的計時從繞路前就開始，
         // 一繞完立刻又判卡住 → 永遠不走原方向（實機：Glast Heim 樹籬迷宮，指示器在左，只上下來回）
         const stuck =
-          (stillSince !== null && t - Math.max(stillSince, detourUntil) >= STUCK_MS) ||
-          (t - mmSeenAt < 1000 && t - Math.max(mmMovedAt, detourUntil) >= MINIMAP_STUCK_MS);
+          (!exitHold && stillSince !== null && t - Math.max(stillSince, detourUntil) >= STUCK_MS) ||
+          (t - mmSeenAt < 1000 && t - Math.max(mmMovedAt, detourUntil) >= (exitHold ? EXIT_STUCK_MS : MINIMAP_STUCK_MS));
         if (t < detourUntil) want = detourDirs;
         else if (stuck && want.length) {
           mmMovedAt = t;
