@@ -244,8 +244,9 @@ function decideCore(
   if (forgetBox) {
     const skills = regions.filter((r) => r !== forgetBox && inside(r, forgetBox, 0.005) && rw(r) >= 0.08 && rw(r) <= 0.2 && rh(r) >= 0.1 && rh(r) <= 0.4);
     // 與「等級要轉給誰？」（被催眠後強制、小卡高 ~0.15、點第一張）區分：遺忘視窗第一排卡片有說明文字，高 ~0.26~0.31
-    if (skills.length >= 8 && rows(skills, 0.06, 0.05).length >= 2 && Math.max(...skills.map(rh)) >= 0.22) {
-      const bottom = Math.max(...skills.map((r) => r.y1));
+    const bottom = skills.length ? Math.max(...skills.map((r) => r.y1)) : 1;
+    // 卡片下方要留一段放「全部保留」鈕（實機 0.073）；職業技能選擇（6＋3 張）卡片緊貼面板底（實機 0.028）→ 不是遺忘視窗
+    if (skills.length >= 8 && rows(skills, 0.06, 0.05).length >= 2 && Math.max(...skills.map(rh)) >= 0.22 && forgetBox.y1 - bottom >= 0.05) {
       return { kind: 'forget', x: cx(forgetBox), y: (bottom + forgetBox.y1) / 2 };
     }
   }

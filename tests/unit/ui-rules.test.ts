@@ -636,6 +636,26 @@ describe('催眠師「你要遺忘哪一招？」', () => {
   });
 });
 
+describe('職業技能選擇（6＋3 張）不是遺忘視窗', () => {
+  it('實機 Niflheim 轉 Oboro「選擇你的 Oboro 技能」：卡片下方緊貼面板底（沒有「全部保留」鈕）→ 不判成 forget', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const R = (kind: 'panel' | 'other', x0: number, y0: number, x1: number, y1: number, fill: number) => ({ kind, x0, y0, x1, y1, fill, luma: 248 });
+    const regions = [
+      R('other', 0.052, 0.189, 0.948, 0.808, 0.41),
+      R('panel', 0.066, 0.313, 0.2, 0.591, 0.79),
+      R('panel', 0.214, 0.313, 0.347, 0.591, 0.71),
+      R('panel', 0.358, 0.313, 0.494, 0.591, 0.75),
+      R('panel', 0.506, 0.313, 0.641, 0.591, 0.79),
+      R('panel', 0.8, 0.313, 0.934, 0.591, 0.78),
+      R('panel', 0.652, 0.316, 0.787, 0.595, 0.71),
+      R('other', 0.57, 0.663, 0.684, 0.78, 0.72),
+      R('other', 0.316, 0.667, 0.43, 0.78, 0.76),
+      R('other', 0.441, 0.667, 0.559, 0.78, 0.72),
+    ];
+    expect(decideByLayout(f, regions)?.kind).not.toBe('forget');
+  });
+});
+
 describe('MVP 寶箱', () => {
   it('實機 Niflheim（640×291 取樣）：高窄置中面板、唯一按鈕是中間的「+330 z」標籤 → 點右下「繼續」，不點標籤', () => {
     const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
