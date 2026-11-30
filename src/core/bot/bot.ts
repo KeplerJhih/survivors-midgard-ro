@@ -48,6 +48,8 @@ export interface BotState {
   enterSrc: string;
   /** 除錯：最近一次看到首領時的巢穴判定條件（各項為「距今多少 ms」） */
   lair?: Record<string, number | boolean>;
+  /** 除錯：時鐘是否在走（遊戲設定同步要它成立才會開始） */
+  clockTicking?: boolean;
   /** 除錯：最近一次辨識到視窗卻不處理的原因 */
   screenGate?: { kind: string; running: boolean; town: boolean; hudResult: boolean; muted: boolean; sync: boolean };
   /** 距上次讀到小地圖幾毫秒（除錯用） */
@@ -842,6 +844,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       }
 
       // 遊戲設定同步：只在對局中（時鐘已定位）且沒有視窗時開始
+      state.clockTicking = clock.ticking;
       const syncing = deps.gameSync?.tick(t, !seen && clock.ticking) ?? false;
       if (syncing) {
         for (const d of DIRS) keyboard.up(d);
