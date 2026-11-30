@@ -1505,6 +1505,37 @@ describe('「不存放就離開？」退回結算頁', () => {
     expect(taps).not.toContain('0.588');
   });
 
+  it('確認框只切出一顆按鈕、一直被退回 → 退回 3 次後點那顆（仍要離開），不無限按 Enter', () => {
+    let t = 0;
+    let stage: 'result' | 'confirm' | 'left' = 'result';
+    const taps: string[] = [];
+    const target = new EventTarget();
+    target.addEventListener('keydown', (e) => {
+      if ((e as KeyboardEvent).key === 'Enter' && stage === 'confirm') stage = 'result';
+    });
+    const keyboard = createKeyboard(target, { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => true, set: () => {} },
+        // 實機 Maya 死亡結算頁：帶 1 件後結算頁認不出物品格，「不存放就離開？」只認出 0.588
+        detectScreen: () =>
+          stage === 'confirm' ? { kind: 'dialog', x: 0.588, y: 0.54 } : stage === 'result' ? { kind: 'result', x: 0.434, y: 0.94 } : null,
+        pointer: {
+          tap: async (x) => {
+            taps.push(`${x}`);
+            if (stage === 'result' && x === 0.434) stage = 'confirm';
+            else if (stage === 'confirm' && x === 0.588) stage = 'left';
+          },
+        },
+      },
+    );
+    for (; t < 60000; t += 250) bot.tick();
+    expect(taps).toContain('0.588');
+  });
+
   it('3 件都點了還一直被退回（點沒生效）→ 退回 3 次後點仍要離開，不無限來回', () => {
     const { taps } = run(true);
     expect(taps.filter((x) => x === '0.45').length).toBeLessThanOrEqual(3);
