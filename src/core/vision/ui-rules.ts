@@ -431,8 +431,12 @@ function decideCore(
       const b = atBottom ? bottom.find((r) => x >= r.x0 - 0.01 && x <= r.x1 + 0.01) : undefined;
       return b ? { kind: 'result' as const, x: cx(b), y: cy(b) } : { kind: 'result' as const, x, y };
     };
-    if (hit && hit.slots.length === 4) return snap(hit.slots[1]!, hit.y);
-    if (hit && hit.slots.length === 3) return snap(hit.slots[0]!, hit.y);
+    // 結算頁按鈕排緊貼面板底邊（實機底邊與按鈕下緣差 0.01~0.03）；離底邊遠的是卡片內的文字
+    // （實機 Payon Cave 初始技能：面板 0.197~0.803 只比結算頁窄一點，下排技能卡內的說明文字被當成按鈕邊界，
+    // 一直點卡片間空隙卡住、或點了 Ninja Mastery。說明文字離面板底邊約 0.1）
+    const nearBottom = hit !== null && resultBox.y1 - (hit.y + 0.02) <= 0.05;
+    if (hit && nearBottom && hit.slots.length === 4) return snap(hit.slots[1]!, hit.y);
+    if (hit && nearBottom && hit.slots.length === 3) return snap(hit.slots[0]!, hit.y);
   }
   // 結算（無盡模式「你倒下了」）：4 顆中間兩顆（再玩一次、前往城鎮）邊框淡、切不出來，只剩頭尾兩顆、中間空很大
   // （實機：0.361~0.422 與 0.588~0.639）→ 點空隙前 1/4（再玩一次，實際 0.43~0.49）

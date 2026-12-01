@@ -683,6 +683,33 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a.x).toBeCloseTo(0.473, 2);
   });
 
+  it('初始技能（窄寬面板 0.197~0.803 × 0.124~0.873）：下排技能卡內的說明文字不是結算頁按鈕（實機 Payon Cave：一直點卡片間空隙、卡住）', () => {
+    const P = (x0: number, x1: number, y0: number, y1: number) => ({ x0, y0, x1, y1, fill: PANEL });
+    // 實機技能卡外框淺（亮度 > 200，不會被當成圓角記號）；卡內說明框的邊線 / 文字才暗
+    const LIGHT: RGB = [215, 220, 235];
+    const DARK: RGB = [150, 155, 170];
+    const boxes = [P(0.197, 0.803, 0.124, 0.873), P(0.212, 0.347, 0.251, 0.557), P(0.653, 0.786, 0.247, 0.553), P(0.316, 0.431, 0.625, 0.845), P(0.441, 0.559, 0.625, 0.845), P(0.569, 0.684, 0.625, 0.845)];
+    // 卡內說明文字（實機 0.770 這列暗像素分成 5 群 → 被解讀成 4 顆按鈕的邊界）
+    const notes = [[0.333, 0.377], [0.394, 0.397], [0.453, 0.542], [0.581, 0.616], [0.631, 0.659]].map(([x0, x1]) => ({ x0: x0!, y0: 0.766, x1: x1!, y1: 0.774, fill: DARK, border: DARK }));
+    const f = draw(GRASS, [boxes[0]!, ...boxes.slice(1).map((b) => ({ ...b, border: LIGHT })), ...notes], 291);
+    const regions: Region[] = boxes.map((b, i) => ({ kind: 'panel', x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, fill: i ? 0.75 : 0.49, luma: 240 }));
+    const a = decideByLayout(f, regions);
+    expect(a?.kind).not.toBe('result');
+  });
+
+  it('初始技能：下排技能卡沒切出來時，卡內說明文字也不是結算頁按鈕（實機 Payon Cave：點了 Ninja Mastery）', () => {
+    const P = (x0: number, x1: number, y0: number, y1: number) => ({ x0, y0, x1, y1, fill: PANEL });
+    const LIGHT: RGB = [215, 220, 235];
+    const DARK: RGB = [150, 155, 170];
+    const boxes = [P(0.198, 0.802, 0.127, 0.873), P(0.214, 0.347, 0.296, 0.553), P(0.361, 0.494, 0.296, 0.553), P(0.506, 0.639, 0.296, 0.553), P(0.653, 0.786, 0.296, 0.553), P(0.316, 0.431, 0.625, 0.845), P(0.441, 0.559, 0.625, 0.845), P(0.569, 0.684, 0.625, 0.845)];
+    // 卡內說明文字（實機 0.770 這列暗像素分成 5 群 → 被解讀成 4 顆按鈕的邊界）
+    const notes = [[0.333, 0.377], [0.394, 0.397], [0.453, 0.542], [0.581, 0.616], [0.631, 0.659]].map(([x0, x1]) => ({ x0: x0!, y0: 0.766, x1: x1!, y1: 0.774, fill: DARK, border: DARK }));
+    const f = draw(GRASS, [boxes[0]!, ...boxes.slice(1).map((b) => ({ ...b, border: LIGHT })), ...notes], 291);
+    const regions: Region[] = boxes.slice(0, 5).map((b, i) => ({ kind: 'panel', x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, fill: i ? 0.75 : 0.53, luma: 240 }));
+    const a = decideByLayout(f, regions);
+    expect(a?.kind).not.toBe('result');
+  });
+
   it('一般遊玩畫面（只有小 HUD 面板）不動作', () => {
     const f = draw(GRASS, [
       { x0: 0, y0: 0, x1: 0.22, y1: 0.14, fill: PANEL },
