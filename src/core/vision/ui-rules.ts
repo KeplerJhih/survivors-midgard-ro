@@ -75,8 +75,10 @@ export function decideByLayout(
   let found = keepTiles(regions, f.width / f.height);
   // 物品少時格子、分頁鈕的邊框在取樣圖上太淡（亮度差 < 18），全部和大面板連成一塊 → 用較細的邊緣門檻再切一次
   // （實機 Turtle Island：只有 1 件傳說可帶，0 格 → 一件都沒帶就離開。門檻 8 切得出 0.484~0.516 × 0.808~0.887）
-  if (!found.length) {
-    const fine = parseLayout(f, { edge: 8 });
+  // 還是切不出來再降到 5（實機 Cursed Abbey 無盡模式：傳說 2 件的邊框差不到 8，門檻 8 也切不出來 → 一件都沒帶）
+  for (const edge of [8, 5]) {
+    if (found.length) break;
+    const fine = parseLayout(f, { edge });
     found = keepTiles(fine, f.width / f.height);
     if (found.length) regions = fine;
   }
@@ -134,9 +136,11 @@ function storagePicker(regions: Region[], aspect: number): { x: number; y: numbe
  * 用切出的格距往左一格一格推：那格的亮度起伏夠大（有物品圖示）就補上，碰到平坦的面板底色就停。
  */
 function extendKeepLeft(f: Frame, keep: { x: number; y: number; w?: number }[], minX: number): { x: number; y: number }[] {
-  if (keep.length < 2) return keep;
+  // 只切出 1 格：格距用格寬推（約 1.25 倍）。實機 Cursed Abbey 傳說 2 件：左格和上方篩選列黏成一塊、只切出右格
+  // → 原本直接放棄往左補，評分最高的左格沒帶
+  if (keep.length < 2 && !keep[0]?.w) return keep;
   const gaps = keep.slice(1).map((k, i) => k.x - keep[i]!.x).sort((a, b) => a - b);
-  let pitch = gaps[gaps.length >> 1]!;
+  let pitch = gaps.length ? gaps[gaps.length >> 1]! : 1.25 * keep[0]!.w!;
   // 切出的格子可能隔一格才有一個（實機格距算成 0.105、實際 0.05）→ 用格寬校正：格距約 1.25 倍格寬
   const ws = keep.map((k) => k.w ?? 0).filter((w) => w > 0).sort((a, b) => a - b);
   const tileW = ws.length ? ws[ws.length >> 1]! : 0;

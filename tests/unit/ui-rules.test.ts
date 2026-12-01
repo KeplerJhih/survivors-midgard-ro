@@ -323,6 +323,51 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a.keep![0]!.y).toBeCloseTo(0.85, 1);
   });
 
+  it('物品格邊框更淡（亮度差 < 8，門檻 8 也切不出來）→ 再降到 5 找（實機 Cursed Abbey 無盡模式：傳說 2 件一件都沒帶）', () => {
+    const FOCUS: RGB = [77, 107, 199];
+    const P: RGB = [247, 247, 247];
+    const f = draw(GRASS, [
+      { x0: 0.161, y0: 0.014, x1: 0.839, y1: 0.986, fill: P, border: [150, 155, 170] },
+      { x0: 0.467, y0: 0.814, x1: 0.497, y1: 0.887, fill: P, border: [241, 241, 241] }, // 邊框只差 6
+      { x0: 0.505, y0: 0.814, x1: 0.536, y1: 0.887, fill: P, border: [241, 241, 241] },
+      { x0: 0.345, y0: 0.912, x1: 0.48, y1: 0.97, fill: FOCUS, border: FOCUS },
+      { x0: 0.353, y0: 0.924, x1: 0.475, y1: 0.959, fill: BTN, border: BTN },
+    ], 291);
+    const a = decideByLayout(f, parseLayout(f))!;
+    expect(a.kind).toBe('result');
+    expect(a.keep?.length).toBe(2);
+  });
+
+  it('只切出 1 格、左邊還有一格物品圖示（格子沒切出來）→ 用格寬推格距往左補（實機：評分最高的左格沒帶）', () => {
+    const FOCUS: RGB = [77, 107, 199];
+    const P: RGB = [247, 247, 247];
+    // 左格：沒有可切的邊框，只有物品圖示（深淺交錯的直條）
+    const icon = [0, 1, 2, 3, 4, 5].map((k) => ({
+      x0: 0.47 + k * 0.004,
+      y0: 0.825,
+      x1: 0.472 + k * 0.004,
+      y1: 0.875,
+      fill: (k % 2 ? [60, 60, 60] : [200, 120, 40]) as RGB,
+      border: (k % 2 ? [60, 60, 60] : [200, 120, 40]) as RGB,
+    }));
+    const f = draw(GRASS, [
+      { x0: 0.161, y0: 0.014, x1: 0.839, y1: 0.986, fill: P, border: [150, 155, 170] },
+      ...icon,
+      { x0: 0.505, y0: 0.814, x1: 0.536, y1: 0.887, fill: P, border: [235, 235, 235] },
+      { x0: 0.345, y0: 0.912, x1: 0.48, y1: 0.97, fill: FOCUS, border: FOCUS },
+      { x0: 0.353, y0: 0.924, x1: 0.475, y1: 0.959, fill: BTN, border: BTN },
+    ], 291);
+    // 右格用實機切出的區塊（0.505~0.536 × 0.814~0.887；合成圖切出的會比實機窄）
+    const regions = [
+      ...parseLayout(f).filter((r) => !(r.y0 > 0.8 && r.y1 < 0.9)),
+      { kind: 'other' as const, x0: 0.505, y0: 0.814, x1: 0.536, y1: 0.887, fill: 0.6, luma: 253 },
+    ];
+    const a = decideByLayout(f, regions)!;
+    expect(a.kind).toBe('result');
+    expect(a.keep?.length).toBe(2);
+    expect(a.keep![0]!.x).toBeCloseTo(0.481, 2);
+  });
+
   it('底部 HUD 的寬條（已保留寶箱 [開啟]）不當成寬按鈕', () => {
     const f = draw(GRASS, [{ x0: 0.42, y0: 0.86, x1: 0.67, y1: 0.93, fill: BTN }]);
     expect(decide(f)).toBeNull();
