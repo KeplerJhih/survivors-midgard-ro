@@ -347,8 +347,10 @@ function decideCore(
       )
       .sort((a, b) => rw(a) * rh(a) - rw(b) * rh(b))[0];
   // 只看屬於某個面板的按鈕排（排除畫面底部 HUD 的「已保留寶箱 [開啟]」等），取最下面那排
+  // 真的按鈕排不會互相重疊（實機 MVP 戰：底部武器面板的外框與「切換」圖示疊在一起，被當成兩顆鈕的對話框）
+  const disjoint = (g: Region[]) => [...g].sort((a, b) => a.x0 - b.x0).every((b, i, a) => i === 0 || b.x0 >= a[i - 1]!.x1 - 0.003);
   const bottom = buttonRows
-    .filter((g) => g.length >= 2 && container(g))
+    .filter((g) => g.length >= 2 && disjoint(g) && container(g))
     .sort((a, b) => cy(b[0]!) - cy(a[0]!))[0];
 
   // 結算：近全寬面板最下排。4 顆 [選擇目的地][再玩一次][前往城鎮][更換職業] → 第 2 顆；

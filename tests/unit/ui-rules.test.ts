@@ -843,4 +843,16 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const f = draw(GRASS, []);
     expect(decideByLayout(f, regions)?.kind).not.toBe('dialog');
   });
+
+  it('兩顆「按鈕」互相重疊（武器面板的圖示與外框）→ 不是對話框按鈕排', () => {
+    // 實機版面：場景亮塊被切成 panel，正下方是武器面板的外框與「切換」圖示，兩者重疊
+    const regions: Region[] = [
+      { kind: 'panel', x0: 0.3344, y0: 0.7388, x1: 0.4516, y1: 0.9107, fill: 0.5, luma: 233 },
+      { kind: 'other', x0: 0.4688, y0: 0.8866, x1: 0.5641, y1: 0.9107, fill: 0.84, luma: 214 },
+      { kind: 'button', x0: 0.3484, y0: 0.9175, x1: 0.4281, y1: 0.9656, fill: 0.31, luma: 246 },
+      { kind: 'button', x0: 0.4047, y0: 0.9175, x1: 0.4297, y1: 0.9485, fill: 0.79, luma: 244 },
+      { kind: 'other', x0: 0.2125, y0: 0.921, x1: 0.9922, y1: 0.9863, fill: 0.07, luma: 226 },
+    ];
+    expect(decideByLayout(draw(GRASS, []), regions)?.kind).not.toBe('dialog');
+  });
 });
