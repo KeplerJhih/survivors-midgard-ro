@@ -66,6 +66,8 @@ export default defineContentScript({
     const sampleUI = createSmoothCanvasSampler(canvas, 640);
     const sampleObj = createCanvasSamplerByHeight(canvas, SAMPLE_HEIGHT);
     const sampleMinimap = createCropSampler(canvas, MINIMAP_REGION);
+    // 原生解析度整張畫面：只在同步遊戲設定（讀暫停選單勾選框）時用，平常不取（每張約 18MB）
+    const sampleNative = createCropSampler(canvas, { x0: 0, y0: 0, x1: 1, y1: 1 });
     const rawPointer = createPointer(canvas, () => /iPhone/.test(navigator.userAgent));
     const pointer: typeof rawPointer = {
       ...rawPointer,
@@ -79,7 +81,7 @@ export default defineContentScript({
       pointer,
       read: () => {
         const frame = sampleUI();
-        return frame ? readPauseMenu(frame, parseLayout(frame)) : null;
+        return frame ? readPauseMenu(frame, parseLayout(frame), sampleNative() ?? undefined) : null;
       },
       desired: () => settings.game,
       log,

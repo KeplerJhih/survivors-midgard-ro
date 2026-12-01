@@ -87,6 +87,14 @@ describe('readPauseMenu', () => {
     expect(m.resume.y).toBeCloseTo(0.64, 2);
   });
 
+  it('有原生解析度畫面時，勾選狀態以它為準（縮小後細勾號被平均成灰色，看起來像未勾的灰框）', () => {
+    // 實機：高 DPR 畫布平滑縮到 640 後，已勾的「隨機選擇」被讀成未勾 → 同步每 0.5 秒點一次、來回切換停不下來
+    const blurred = frame([false, false, false]);
+    const sharp = frame([true, true, false]);
+    const m = readPauseMenu(blurred, [button], sharp)!;
+    expect(m.toggles.map((t) => t.checked)).toEqual([true, true, false]);
+  });
+
   it('沒有寬按鈕 → null', () => {
     expect(readPauseMenu(frame([false, false, false]), [])).toBeNull();
   });

@@ -19,13 +19,17 @@ export interface PauseMenu {
   toggles: PauseToggle[];
 }
 
-export function readPauseMenu(f: Frame, regions: Region[]): PauseMenu | null {
+/**
+ * hi：同一畫面的原生解析度版本（選用）。勾號筆畫只有 1~2 個原生像素，高 DPR 畫布平滑縮到 640 後會被平均成灰色，
+ * 跟未勾的灰框分不出來（實機：已勾被讀成未勾，同步一直點、來回切換）→ 勾選狀態改在原生解析度上讀
+ */
+export function readPauseMenu(f: Frame, regions: Region[], hi?: Frame): PauseMenu | null {
   const resume = regions
     // 實機「繼續」寬 48%、長寬比 20.4，略超過 button 分類上限 → 也接受高填滿的寬條
     .filter((r) => (r.kind === 'button' || (r.fill >= 0.8 && rh(r) >= 0.025 && rh(r) <= 0.09)) && rw(r) >= 0.3 && Math.abs(cx(r) - 0.5) < 0.05 && cy(r) > 0.4)
     .sort((a, b) => rw(b) - rw(a))[0];
   if (!resume) return null;
-  const toggles = scanToggles(f, resume.x0, resume.x1, resume.y0 - 0.058, resume.y0 - 0.011);
+  const toggles = scanToggles(hi ?? f, resume.x0, resume.x1, resume.y0 - 0.058, resume.y0 - 0.011);
   if (!toggles) return null;
   return { resume: { x: cx(resume), y: cy(resume) }, toggles };
 }
