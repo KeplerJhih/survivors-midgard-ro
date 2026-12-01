@@ -814,7 +814,9 @@ function cornerButton(regions: Region[], buttons: Region[], isWide: (r: Region) 
     .filter((r) => (r.kind === 'panel' || r.kind === 'card' || r.fill >= 0.4) && rw(r) * rh(r) >= 0.15 && rw(r) < 0.8 && !isWide(r))
     .sort((a, b) => rw(b) * rh(b) - rw(a) * rh(a));
   for (const box of boxes) {
-    const inBox = buttons.filter((b) => b.x0 >= box.x0 - 0.01 && b.x1 <= box.x1 + 0.01 && cy(b) > box.y0 && cy(b) <= box.y1 + 0.03);
+    // 至少 0.03 寬（「選擇 ▶」約 0.09）：地板被切成大面板時，右下角的武器面板「切換」小圖示（0.023）會被當成它
+    // （實機 Rachel Sanctuary 水面）
+    const inBox = buttons.filter((b) => rw(b) >= 0.03 && b.x0 >= box.x0 - 0.01 && b.x1 <= box.x1 + 0.01 && cy(b) > box.y0 && cy(b) <= box.y1 + 0.03);
     const last = inBox.sort((a, b) => cy(b) - cy(a))[0];
     if (!last) continue;
     const alone = !inBox.some((b) => b !== last && Math.abs(cy(b) - cy(last)) < 0.02);

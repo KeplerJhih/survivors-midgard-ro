@@ -953,4 +953,14 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     expect(a.x).toBeCloseTo(0.61, 1);
     expect(a.y).toBeCloseTo(0.685, 1);
   });
+
+  it('地板被切成大面板時，右下角的武器面板「切換」小圖示不是選地圖的「選擇」鈕（實機 Rachel Sanctuary 水面）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('panel', 0.0906, 0.4742, 0.4297, 0.9759, 0.55, 191),
+      R('button', 0.4047, 0.9175, 0.4281, 0.9485, 0.78, 242),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a && a.y > 0.9 && a.x > 0.33 && a.x < 0.44).toBeFalsy();
+  });
 });
