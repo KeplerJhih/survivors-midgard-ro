@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { Frame } from '@/core/vision/frame';
-import { parseLayout } from '@/core/vision/layout';
+import { parseLayout, type Region } from '@/core/vision/layout';
 import { decideByLayout, keepTabs, keepTiles } from '@/core/vision/ui-rules';
 
 type RGB = [number, number, number];
@@ -827,5 +827,20 @@ describe('MVP 寶箱', () => {
     // 實機畫面上「繼續」中心約 (0.543, 0.914)
     expect(a.x).toBeCloseTo(0.543, 1);
     expect(Math.abs(a.y - 0.914)).toBeLessThan(0.02);
+  });
+});
+
+describe('戰鬥畫面底部 HUD 不當成對話框', () => {
+  it('武器面板兩顆小鈕在場景色塊（other）正下方 → 不是對話框按鈕排（實機 Valhalla MVP 戰：點到「點擊：切換」換了武器）', () => {
+    // 實機版面（取自錄下的畫面）：大塊 other 是角色特效範圍；兩顆 button 是底部武器面板內的圖示 / 提示字
+    const regions: Region[] = [
+      { kind: 'other', x0: 0.2562, y0: 0.5773, x1: 0.5625, y1: 0.9278, fill: 0.27, luma: 207 },
+      { kind: 'other', x0: 0.2219, y0: 0.8454, x1: 0.3453, y1: 0.9622, fill: 0.41, luma: 192 },
+      { kind: 'button', x0: 0.5719, y0: 0.89, x1: 0.6563, y1: 0.9278, fill: 0.59, luma: 217 },
+      { kind: 'button', x0: 0.4047, y0: 0.9175, x1: 0.4281, y1: 0.9485, fill: 0.77, luma: 246 },
+      { kind: 'button', x0: 0.3484, y0: 0.9347, x1: 0.3969, y1: 0.9656, fill: 0.3, luma: 244 },
+    ];
+    const f = draw(GRASS, []);
+    expect(decideByLayout(f, regions)?.kind).not.toBe('dialog');
   });
 });
