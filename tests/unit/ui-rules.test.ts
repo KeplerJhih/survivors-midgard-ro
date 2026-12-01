@@ -1051,4 +1051,15 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
     expect(a?.kind).not.toBe('start-skill');
   });
+
+  it('貼著畫面左緣的場景面板不是視窗：下方的亮地磚不是按鈕（實機 Rachel Sanctuary：MVP 入口開著時點地板 3 次）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('panel', 0.0187, 0.2474, 0.3797, 0.4639, 0.6, 238),
+      R('button', 0.0625, 0.5017, 0.0938, 0.543, 0.45, 191),
+      R('button', 0.1672, 0.5017, 0.2078, 0.5567, 0.79, 255),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a?.kind).not.toBe('dialog');
+  });
 });

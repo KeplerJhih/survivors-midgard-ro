@@ -339,8 +339,11 @@ function decideCore(
   const hudPanel = (r: Region) => r.x1 <= 0.22 && r.y1 <= 0.2;
   // 上緣貼著畫面頂端（y0 ≈ 0）的是場景切出來的大塊，不是視窗（結算頁最高 0.014；實機 Rachel Sanctuary 巢穴入口亮地板）
   const touchesTop = (r: Region) => r.y0 < 0.005;
+  // 貼著畫面左右緣的非全寬區塊也是場景（視窗置中，最靠邊的任務 NPC 視窗也在 0.16 以上；全寬的結算頁另計）
+  // 實機 Rachel Sanctuary：MVP 入口開著時，貼左緣的牆面被當成視窗、下方地磚當成按鈕，點地板 3 次
+  const touchesSide = (r: Region) => !isWide(r) && (r.x0 < 0.025 || r.x1 > 0.975);
   const containers = regions.filter(
-    (r) => !hudPanel(r) && !touchesTop(r) && (r.kind === 'panel' || r.kind === 'card' || (r.kind === 'other' && rw(r) * rh(r) >= 0.1)),
+    (r) => !hudPanel(r) && !touchesTop(r) && !touchesSide(r) && (r.kind === 'panel' || r.kind === 'card' || (r.kind === 'other' && rw(r) * rh(r) >= 0.1)),
   );
   const container = (row: Region[]) =>
     containers
