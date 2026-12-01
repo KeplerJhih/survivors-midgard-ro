@@ -12,7 +12,9 @@ import { installMouseToTouch } from '@/core/touch/mouse-to-touch';
 import { createCanvasSampler, createCanvasSamplerByHeight, createCropSampler } from '@/core/vision/frame';
 import { findObjects, SAMPLE_HEIGHT } from '@/core/vision/objects';
 import { scanPortals } from '@/core/vision/portal';
-import { detectScreen } from '@/core/vision/screens';
+import { detectScreen, type ScreenAction } from '@/core/vision/screens';
+import { createFrameKeeper, createTrace } from '@/core/debug/trace';
+import type { Frame } from '@/core/vision/frame';
 import { parseLayout } from '@/core/vision/layout';
 import { decideByLayout } from '@/core/vision/ui-rules';
 import { findIndicators } from '@/core/vision/indicators';
@@ -44,7 +46,15 @@ export default defineContentScript({
 
     let settings: Settings = DEFAULT_SETTINGS;
     const log = createLogger(() => settings.debug);
-    const keyboard = createKeyboard(canvas, { onSend: (type, name) => log.debug(type, name) });
+    // 除錯紀錄（__msbot.trace() / __msbot.screens()）：送出的按鍵 / 點擊與當下的畫面判斷
+    const trace = createTrace();
+    const shots = createFrameKeeper<Frame>();
+    const keyboard = createKeyboard(canvas, {
+      onSend: (type, name) => {
+        log.debug(type, name);
+        if (type === 'keydown') trace.add(performance.now(), `key:${name}`);
+      },
+    });
     const sample = createCanvasSampler(canvas);
     // 指示器圓盤較小，用較高解析度取樣
     const sampleHi = createCanvasSampler(canvas, 320);
@@ -52,7 +62,14 @@ export default defineContentScript({
     const sampleUI = createCanvasSampler(canvas, 640);
     const sampleObj = createCanvasSamplerByHeight(canvas, SAMPLE_HEIGHT);
     const sampleMinimap = createCropSampler(canvas, MINIMAP_REGION);
-    const pointer = createPointer(canvas, () => /iPhone/.test(navigator.userAgent));
+    const rawPointer = createPointer(canvas, () => /iPhone/.test(navigator.userAgent));
+    const pointer: typeof rawPointer = {
+      ...rawPointer,
+      tap: (x, y) => {
+        trace.add(performance.now(), `tap:${x.toFixed(3)},${y.toFixed(3)}`);
+        return rawPointer.tap(x, y);
+      },
+    };
     const gameSync = createGameSync({
       keyboard,
       pointer,
@@ -63,6 +80,33 @@ export default defineContentScript({
       desired: () => settings.game,
       log,
     });
+    const detectScreenIn = (frame: Frame): ScreenAction | null => {
+      // 結構判斷優先；舊顏色規則只保留特徵獨特的「結算頁」「腐化寶箱」
+      // （實機：城鎮明亮石板地讓舊「初始技能」規則把屋頂當成色帶、在城鎮亂點）
+      const regions = parseLayout(frame);
+      // 升級選卡：設定要遊戲「隨機選擇」時，不自己挑卡，改勾視窗底部未勾的［隨機選擇］交給遊戲挑
+      // （每局開始遊戲會關掉；暫停選單同步常因開局一直跳升級視窗而失敗）。
+      // 不看版面分類：升級視窗常被認成初始技能、或卡片切得不齊而認不出；有這排勾選框的就是升級視窗（初始技能沒有）
+      if (settings.game.autoPick === 'on') {
+        const box = levelUpAutoPick(frame, regions);
+        if (box && !box.checked) return { kind: 'level-up', x: box.x, y: box.y, autoPick: true };
+      }
+      const structural = decideByLayout(frame, regions, undefined, { jobPath: settings.bot.jobPath, corruptPick: settings.bot.karmaRoute === 'niflheim' ? 'left' : 'right' });
+      if (structural) return structural;
+      // 保險：停在暫停選單（同步失敗、誤按 Esc）→ 點「繼續」（同步中 bot 不會呼叫這裡）
+      const pause = readPauseMenu(frame, regions);
+      if (pause) return { kind: 'pause', ...pause.resume };
+      const legacy = detectScreen(frame);
+      // 舊顏色規則的腐化寶箱：真的寶箱要點的是卡片底部的按鈕（畫面下半部）；結算頁的「致命的敵人」粉紅框＋藍色元素
+      // 也會成立，點的位置落在中間（實機 0.78,0.50＝傷害報告「查看詳情」）→ 只收下半部的
+      // Valhalla 一定是右卡 → x 也要在右半（實機點到兩卡之間 0.506，沒選到）
+      if (legacy?.kind === 'corrupt') {
+        if (!(legacy.y >= 0.6 && legacy.x >= 0.55)) return null;
+        // 走 Niflheim 路線：改點左卡（Hel），兩張卡左右對稱
+        return settings.bot.karmaRoute === 'niflheim' ? { ...legacy, x: 1 - legacy.x } : legacy;
+      }
+      return legacy?.kind === 'result' ? legacy : null;
+    };
     const bot = createBot(settings.bot, {
       keyboard,
       gameSync,
@@ -74,31 +118,13 @@ export default defineContentScript({
       detectScreen: () => {
         const frame = sampleUI();
         if (!frame) return null;
-        // 結構判斷優先；舊顏色規則只保留特徵獨特的「結算頁」「腐化寶箱」
-        // （實機：城鎮明亮石板地讓舊「初始技能」規則把屋頂當成色帶、在城鎮亂點）
-        const regions = parseLayout(frame);
-        // 升級選卡：設定要遊戲「隨機選擇」時，不自己挑卡，改勾視窗底部未勾的［隨機選擇］交給遊戲挑
-        // （每局開始遊戲會關掉；暫停選單同步常因開局一直跳升級視窗而失敗）。
-        // 不看版面分類：升級視窗常被認成初始技能、或卡片切得不齊而認不出；有這排勾選框的就是升級視窗（初始技能沒有）
-        if (settings.game.autoPick === 'on') {
-          const box = levelUpAutoPick(frame, regions);
-          if (box && !box.checked) return { kind: 'level-up', x: box.x, y: box.y, autoPick: true };
+        const act = detectScreenIn(frame);
+        if (act) {
+          const what = `${act.kind}@${act.x.toFixed(3)},${act.y.toFixed(3)}`;
+          trace.add(performance.now(), `see:${what}`);
+          shots.add(performance.now(), what, frame);
         }
-        const structural = decideByLayout(frame, regions, undefined, { jobPath: settings.bot.jobPath, corruptPick: settings.bot.karmaRoute === 'niflheim' ? 'left' : 'right' });
-        if (structural) return structural;
-        // 保險：停在暫停選單（同步失敗、誤按 Esc）→ 點「繼續」（同步中 bot 不會呼叫這裡）
-        const pause = readPauseMenu(frame, regions);
-        if (pause) return { kind: 'pause', ...pause.resume };
-        const legacy = detectScreen(frame);
-        // 舊顏色規則的腐化寶箱：真的寶箱要點的是卡片底部的按鈕（畫面下半部）；結算頁的「致命的敵人」粉紅框＋藍色元素
-        // 也會成立，點的位置落在中間（實機 0.78,0.50＝傷害報告「查看詳情」）→ 只收下半部的
-        // Valhalla 一定是右卡 → x 也要在右半（實機點到兩卡之間 0.506，沒選到）
-        if (legacy?.kind === 'corrupt') {
-          if (!(legacy.y >= 0.6 && legacy.x >= 0.55)) return null;
-          // 走 Niflheim 路線：改點左卡（Hel），兩張卡左右對稱
-          return settings.bot.karmaRoute === 'niflheim' ? { ...legacy, x: 1 - legacy.x } : legacy;
-        }
-        return legacy?.kind === 'result' ? legacy : null;
+        return act;
       },
       findIndicators: () => {
         // 640 寬：圓盤下方的距離數字（字級 11）在 320 寬只剩 1~2px、與背景混色
@@ -241,6 +267,18 @@ export default defineContentScript({
         window.postMessage(msg, location.origin);
       },
       /** DevTools：__msbot.reloadExtension() → 載入最新 build 並重新注入（不刷新遊戲） */
+      /** DevTools：__msbot.trace() → 最近送出的按鍵 / 點擊與畫面判斷（t 為 performance.now） */
+      trace: () => trace.list(),
+      /** DevTools：__msbot.screens() → 最近判斷出視窗時的取樣圖（{t, what, url}） */
+      screens() {
+        return shots.list().map(({ t, what, frame }) => {
+          const c = document.createElement('canvas');
+          c.width = frame.width;
+          c.height = frame.height;
+          c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(frame.data), frame.width, frame.height), 0, 0);
+          return { t, what, url: c.toDataURL() };
+        });
+      },
       reloadExtension() {
         const msg: BridgeMessage = { __msbot: true, type: 'reload-extension' };
         window.postMessage(msg, location.origin);
