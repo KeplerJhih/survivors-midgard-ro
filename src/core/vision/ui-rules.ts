@@ -342,8 +342,11 @@ function decideCore(
   // 貼著畫面左右緣的非全寬區塊也是場景（視窗置中，最靠邊的任務 NPC 視窗也在 0.16 以上；全寬的結算頁另計）
   // 實機 Rachel Sanctuary：MVP 入口開著時，貼左緣的牆面被當成視窗、下方地磚當成按鈕，點地板 3 次
   const touchesSide = (r: Region) => !isWide(r) && (r.x0 < 0.025 || r.x1 > 0.975);
+  // 整塊在畫面上方 20% 內的是 HUD（MVP 血條面板 0.045~0.148 等）：視窗不會那麼小又貼在頂端
+  // 實機 Payon Cave Moonlight Flower 巢穴：血條面板正下方的文字 / 圖示被當成對話框按鈕，MVP 戰中點了一下
+  const topStrip = (r: Region) => r.y1 <= 0.2;
   const containers = regions.filter(
-    (r) => !hudPanel(r) && !touchesTop(r) && !touchesSide(r) && (r.kind === 'panel' || r.kind === 'card' || (r.kind === 'other' && rw(r) * rh(r) >= 0.1)),
+    (r) => !hudPanel(r) && !touchesTop(r) && !touchesSide(r) && !topStrip(r) && (r.kind === 'panel' || r.kind === 'card' || (r.kind === 'other' && rw(r) * rh(r) >= 0.1)),
   );
   const container = (row: Region[]) =>
     containers

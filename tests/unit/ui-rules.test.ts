@@ -1074,4 +1074,16 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
     expect(a?.kind).not.toBe('dialog');
   });
+
+  it('畫面頂端的 MVP 血條面板不是視窗：正下方的文字 / 圖示不是按鈕（實機 Payon Cave Moonlight Flower 巢穴：MVP 戰中點了血條下方）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('other', 0.455, 0.014, 0.625, 0.034, 0.89, 230),
+      R('panel', 0.375, 0.045, 0.625, 0.148, 0.61, 235),
+      R('button', 0.469, 0.175, 0.539, 0.22, 0.39, 220),
+      R('button', 0.419, 0.196, 0.463, 0.23, 0.58, 220),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a?.kind).not.toBe('dialog');
+  });
 });
