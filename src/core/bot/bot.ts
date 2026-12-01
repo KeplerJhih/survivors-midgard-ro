@@ -238,6 +238,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   /** 結算頁按了離開卻被「不存放就離開？」退回的次數 */
   let resultBounces = 0;
   const keepTabTried = new Set<number>();
+  /** 剛點了分頁：離開的那頁位置。確認「按下」的分頁換掉之前不點格子（分頁沒切成功＝還在原頁，再點＝取消存入） */
+  let keepLeftPage: number | null = null;
   const nextKeep = (act: ScreenAction): { x: number; y: number; what: string } | null => {
     const tabs = act.keepTabs ?? [];
     const cur = tabs.find((t) => t.pressed);
@@ -245,6 +247,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     // 同一格被點 3 次（存 → 取消 → 存），只帶回 1 件（實機）
     // 依位置挑：最左邊、還沒點過的那格（不依索引：某張取樣只切出部分格子時，索引會對到別格；
     // 實機第一下點到第 7 格、之後再點第 2、3 格，評分最高的第 1 格沒帶）
+    // 實機：分頁只認出 [傳說][其餘(0)]，點了灰掉的「其餘」沒反應 → 又點了傳說那格，把傳說裝取消了
+    if (keepLeftPage !== null) {
+      if (!cur || Math.abs(cur.x - keepLeftPage) < 0.01) return null;
+      keepLeftPage = null;
+    }
     const tile = act.keep?.find((k) => !keepTappedX.some((x) => Math.abs(x - k.x) < 0.015));
     if (tile) {
       keepTappedX.push(tile.x);
@@ -259,6 +266,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     keepTabTried.add(Math.round(next.x * 100));
     keepPageTaps = 0;
     keepTappedX.length = 0;
+    keepLeftPage = cur.x;
     return { x: next.x, y: next.y, what: 'tab' };
   };
   let detourUntil = -Infinity;
@@ -361,6 +369,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           keepFewWaits = 0;
           keepTappedX.length = 0;
           keepTabTried.clear();
+          keepLeftPage = null;
         }
         // 讀不到時沿用，但最多 5 秒（實機：HP 列學錯後一直讀不到，卡在撤退）
         let nowLow =

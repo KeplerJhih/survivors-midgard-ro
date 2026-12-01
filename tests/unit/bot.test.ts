@@ -1527,6 +1527,37 @@ describe('帶回物品：分頁「按下」判斷閃爍', () => {
   });
 });
 
+describe('帶回物品：切分頁沒成功', () => {
+  it('點了分頁、頁面沒換（點到灰掉的分頁）→ 不再點同一頁已帶的格子（再點＝取消存入）', () => {
+    // 實機：傳說頁 1 件帶完，分頁只認出 [傳說][其餘(0)]，點了灰掉的「其餘」沒反應 → 又點傳說那格，傳說裝被取消
+    let t = 0;
+    const taps: string[] = [];
+    const store = { v: true };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => ({
+          kind: 'result',
+          x: 0.47,
+          y: 0.94,
+          keep: [{ x: 0.495, y: 0.85 }],
+          keepTabs: [
+            { x: 0.45, y: 0.77, pressed: true },
+            { x: 0.55, y: 0.77, pressed: false },
+          ],
+        }),
+        pointer: { tap: async (x) => void taps.push(`${x}`) },
+      },
+    );
+    for (; t < 40000; t += 250) bot.tick();
+    expect(taps.filter((x) => x === '0.495')).toHaveLength(1);
+  });
+});
+
 describe('帶回物品：結算頁進場動畫', () => {
   it('格數還在變（先只切出 1 格）→ 等格數穩定才點，不點動畫中的那一格', () => {
     let t = 0;

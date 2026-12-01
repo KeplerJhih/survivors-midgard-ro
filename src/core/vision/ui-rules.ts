@@ -593,7 +593,7 @@ function focusedButtonIn(f: Frame, box: Region, bottomFrac: number): { x: number
  * 結算頁底排按鈕：在按鈕底邊上方幾列（或整個畫面底部），找暗色圓角記號（亮度 < 200），相距 ≤ 1.5% 的記號歸成一群；
  * 群 k 與群 k+1 之間就是第 k 顆按鈕（實機：4 顆 → 5 群）。回傳各按鈕中心 x。
  */
-function resultSlots(f: Frame, bottomY: number, rows: number): { slots: number[]; y: number } | null {
+export function resultSlots(f: Frame, bottomY: number, rows: number): { slots: number[]; y: number } | null {
   const { width: W, height: H, data } = f;
   let best: { slots: number[]; y: number } | null = null;
   for (let dy = 1; dy <= rows; dy++) {

@@ -16,7 +16,7 @@ import { detectScreen, type ScreenAction } from '@/core/vision/screens';
 import { createFrameKeeper, createTrace } from '@/core/debug/trace';
 import type { Frame } from '@/core/vision/frame';
 import { parseLayout } from '@/core/vision/layout';
-import { decideByLayout } from '@/core/vision/ui-rules';
+import { decideByLayout, resultSlots } from '@/core/vision/ui-rules';
 import { findIndicators } from '@/core/vision/indicators';
 import { approachExit, approachSwirl, fleeSwirl, probeDanger } from '@/core/vision/danger';
 import { applyAspectLock } from '@/core/display/aspect';
@@ -125,9 +125,16 @@ export default defineContentScript({
         return frame ? scanPortals(frame) : null;
       },
       detectScreen: () => {
-        const frame = sampleUI();
-        if (!frame) return null;
-        const act = detectScreenIn(frame);
+        // 版面規則都是在直接縮圖（不平滑）的實機畫面上調的 → 先用它；認不出再用逐次減半的平滑縮圖。
+        // 高 DPR 畫布直接縮 4.9 倍會掉 1px 邊框（初始技能卡切不出來），平滑縮圖則讓選地圖畫面認不出（實機兩者都遇過）
+        const raw = sampleUIRaw();
+        if (!raw) return null;
+        let frame: Frame = raw;
+        let act = detectScreenIn(raw);
+        if (!act) {
+          const smooth = sampleUI();
+          if (smooth) (frame = smooth), (act = detectScreenIn(smooth));
+        }
         if (act) {
           const what = `${act.kind}@${act.x.toFixed(3)},${act.y.toFixed(3)}`;
           lastSeeAt = performance.now();
@@ -313,6 +320,8 @@ export default defineContentScript({
           autoPick: levelUpAutoPick(frame, regions),
           indicators: findIndicators(frame),
           regions,
+          // 結算頁底排圓角記號掃描（除錯：沿最下排按鈕底邊 / 畫面底部）
+          slots: [0.96, 0.955, 0.95, 0.99].map((y) => ({ y, hit: resultSlots(frame, y, 3) })),
         };
       },
       dispose() {
