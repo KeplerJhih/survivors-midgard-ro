@@ -664,6 +664,8 @@ function stackedPair(regions: Region[], buttons: Region[]): Region | null {
 function mergedStack(regions: Region[]): Region | null {
   for (const p of regions) {
     if ((p.kind !== 'panel' && p.kind !== 'card') || rw(p) * rh(p) > 0.15 || rw(p) * rh(p) < 0.03) continue;
+    // 勝利選擇視窗一律置中；靠左的任務 NPC 視窗內的獎勵列也是寬扁亮塊（實機 Rachel Sanctuary Altair：點獎勵列 3 次才靠 Enter）
+    if (Math.abs(cx(p) - 0.5) > 0.05) continue;
     const m = regions.find(
       (r) => r !== p && inside(r, p, 0.01) && rw(r) >= 0.8 * rw(p) && rh(r) >= 0.07 && rh(r) <= 0.13 && cy(r) > cy(p) && r.fill >= 0.6,
     );

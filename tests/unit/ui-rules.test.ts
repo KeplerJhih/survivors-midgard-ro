@@ -913,4 +913,15 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(f, regions);
     expect(a && a.y > 0.86).toBeFalsy();
   });
+
+  it('靠左的任務 NPC 視窗：獎勵列不是「上下兩顆黏在一起的按鈕」（實機 Rachel Sanctuary Altair，點獎勵列 3 次才靠 Enter）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('other', 0.1594, 0.2852, 0.6469, 0.7148, 0.19, 233),
+      R('panel', 0.1656, 0.3368, 0.6406, 0.6426, 0.58, 246),
+      R('panel', 0.175, 0.5258, 0.6312, 0.622, 0.88, 254),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a && Math.abs(a.x - 0.403) < 0.02 && Math.abs(a.y - 0.55) < 0.02).toBeFalsy();
+  });
 });
