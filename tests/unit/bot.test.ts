@@ -1589,6 +1589,29 @@ describe('帶回物品：兩排物品格輪流被切出來', () => {
   });
 });
 
+describe('打倒過 MVP 的標記：新一局開頭重設', () => {
+  it('上一局的結算頁不是外掛處理的（外掛停著、手動開新局）→ 點初始技能時重設，不會把新局當成免費帶', () => {
+    // 實機：停外掛時上一局（打倒過 MVP）結束、手動開了新局；外掛開回來後新局 1 分鐘就死，
+    // 標記還是「打倒過 MVP」→ 付 zeny 帶了 Silk Robe
+    let t = 0;
+    const store = { v: true };
+    let screen: 'skill' | null = 'skill';
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => (screen === 'skill' ? { kind: 'start-skill', x: 0.28, y: 0.4 } : null),
+        pointer: { tap: async () => void (screen = null) },
+      },
+    );
+    for (; t < 5000; t += 250) bot.tick();
+    expect(store.v).toBe(false);
+  });
+});
+
 describe('帶回物品：結算頁進場動畫', () => {
   it('格數還在變（先只切出 1 格）→ 等格數穩定才點，不點動畫中的那一格', () => {
     let t = 0;

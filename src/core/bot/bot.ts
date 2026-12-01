@@ -296,6 +296,29 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let altarGoal: { id: string; x: number; y: number; since: number } | null = null;
   const altarGiveUp: { x: number; y: number; until: number }[] = [];
 
+  /** 新的一局：重設「打倒過 MVP」與帶回物品進度（結算頁之後又看到 HP 條、或點了初始技能） */
+  const newRun = () => {
+    resultLeftPending = false;
+    setWon(false);
+    // 上一局的巢穴戰狀態也要清：結算頁、初始技能畫面時鐘都停著，點擊時不會清掉 mvpFight
+    // → 新局一開始就因「首領血條消失 5 秒」又標成打倒過 MVP（實機：新局沒打倒也當成免費帶）
+    mvpFight = false;
+    lairDialog = false;
+    keepTaken = 0;
+    keepPageTaps = 0;
+    keepMaxByRow.clear();
+    keepShortWaits = 0;
+    keepWaits = 0;
+    resultFirstAt = null;
+    storageFull = false;
+    resultBounces = 0;
+    keepForfeit = false;
+    keepingResult = null;
+    keepFewWaits = 0;
+    keepTappedX.length = 0;
+    keepTabTried.clear();
+    keepLeftPage = null;
+  };
   const portalSeeker = createPortalSeeker();
   const targetSeeker = createIndicatorSeeker();
   const objectSeeker = createObjectSeeker();
@@ -350,28 +373,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // 門檻 0.35 進撤退時已來不及）；讀不到時沿用
         if (hp) hpSeenAt = now();
         // 結算頁之後又看到 HP 條＝新的一局開始 → 重設「打倒過 MVP」與帶回物品進度
-        if (hp && resultLeftPending) {
-          resultLeftPending = false;
-          setWon(false);
-          // 上一局的巢穴戰狀態也要清：結算頁、初始技能畫面時鐘都停著，點擊時不會清掉 mvpFight
-          // → 新局一開始就因「首領血條消失 5 秒」又標成打倒過 MVP（實機：新局沒打倒也當成免費帶）
-          mvpFight = false;
-          lairDialog = false;
-          keepTaken = 0;
-          keepPageTaps = 0;
-          keepMaxByRow.clear();
-          keepShortWaits = 0;
-          keepWaits = 0;
-          resultFirstAt = null;
-          storageFull = false;
-          resultBounces = 0;
-          keepForfeit = false;
-          keepingResult = null;
-          keepFewWaits = 0;
-          keepTappedX.length = 0;
-          keepTabTried.clear();
-          keepLeftPage = null;
-        }
+        if (hp && resultLeftPending) newRun();
         // 讀不到時沿用，但最多 5 秒（實機：HP 列學錯後一直讀不到，卡在撤退）
         let nowLow =
           hp === null
@@ -762,6 +764,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // 點過勝利選擇 / 結算 / 初始技能＝已離開巢穴，不再找出口（寶箱等 modal 不算：勝利後巢穴內也會跳）
         // 時間還停著＝還在巢穴裡：勝利後巢穴內也會跳對話框（實機：點掉後當成「入口開著」去追任何亮光 →
         // 走進金色 Valhalla 因果路線傳送門）→ 不清除，繼續只找出口
+        // 初始技能＝新一局開頭（轉職選技能約 1 分鐘、一定早於打倒 MVP）→ 重設上一局的狀態。
+        // 實機：停外掛時上一局（打倒過 MVP）結束、手動開新局 → 結算頁不是外掛離開的、沒重設 → 新局付 zeny 帶了物品
+        if (act.kind === 'start-skill' && wonMvpThisRun) newRun();
         if (act.kind === 'dialog' || act.kind === 'result' || act.kind === 'start-skill') {
           if (state.frozen) lairDialog = true;
           else mvpFight = false;
