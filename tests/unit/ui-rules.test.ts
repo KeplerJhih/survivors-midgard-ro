@@ -671,6 +671,18 @@ describe('decideByLayout（結構判斷）', () => {
     if (a) expect(a.x).toBeLessThan(0.53);
   });
 
+  it('結算頁面板較窄（0.195~0.805）：底排圓角記號只掃面板內，不把兩側暗色場景算成記號（實機 Payon Cave 紫色兩排分頁）', () => {
+    // 實機 640×291：切到紫色分頁（兩排物品）後底排一顆也切不出來；掃描範圍 0.15~0.85 包到面板外的場景
+    // → 每列都多兩群、湊不成 4~5 群 → 落到焦點規則當成 modal（差點點「選擇目的地」），第 3 件沒帶就離開
+    const DARK: RGB = [150, 155, 170];
+    const marks = [0.398, 0.448, 0.494, 0.558, 0.6].map((x) => ({ x0: x, y0: 0.955, x1: x + 0.006, y1: 0.966, fill: DARK, border: DARK }));
+    const f = draw(GRASS, [{ x0: 0.195, y0: 0.014, x1: 0.805, y1: 0.986, fill: PANEL }, ...marks], 291);
+    const regions = [{ kind: 'panel' as const, x0: 0.195, y0: 0.014, x1: 0.805, y1: 0.986, fill: 0.59, luma: 246 }];
+    const a = decideByLayout(f, regions)!;
+    expect(a.kind).toBe('result');
+    expect(a.x).toBeCloseTo(0.473, 2);
+  });
+
   it('一般遊玩畫面（只有小 HUD 面板）不動作', () => {
     const f = draw(GRASS, [
       { x0: 0, y0: 0, x1: 0.22, y1: 0.14, fill: PANEL },

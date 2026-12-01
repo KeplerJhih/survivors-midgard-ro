@@ -417,9 +417,12 @@ function decideCore(
     // 有切出底排（在畫面底部）就沿它的底邊掃；否則掃畫面底部 88~99%
     // （實機：一顆都切不出來 → 點成一般視窗進城鎮；開了「傷害詳情」小視窗時最下排變成上方的統計格）
     const atBottom = bottom && cy(bottom[0]!) >= 0.85;
+    // 只掃面板內（扣掉邊框）：面板較窄時 0.15~0.85 會包到兩側暗色場景，每列多兩群、湊不成 4~5 群
+    // （實機 Payon Cave 結算頁切到紫色兩排分頁：面板 0.195~0.805 → 認不出結算、第 3 件沒帶）
+    const span: [number, number] = [Math.max(0.15, resultBox.x0 + 0.01), Math.min(0.85, resultBox.x1 - 0.01)];
     const hit = atBottom
-      ? resultSlots(f, Math.max(...bottom.map((r) => r.y1)), Math.max(2, Math.round(0.012 * f.height)))
-      : resultSlots(f, Math.min(0.99, resultBox.y1), Math.round(0.12 * f.height));
+      ? resultSlots(f, Math.max(...bottom.map((r) => r.y1)), Math.max(2, Math.round(0.012 * f.height)), span)
+      : resultSlots(f, Math.min(0.99, resultBox.y1), Math.round(0.12 * f.height), span);
     // 掃出的位置落在已切出的按鈕上 → 改點那顆按鈕中心（實機窄視窗：記號掃出 0.401，剛好在「再玩一次」0.348~0.402 右緣）
     const snap = (x: number, y: number) => {
       const b = atBottom ? bottom.find((r) => x >= r.x0 - 0.01 && x <= r.x1 + 0.01) : undefined;
@@ -639,14 +642,19 @@ function focusedButtonIn(f: Frame, box: Region, bottomFrac: number): { x: number
  * 結算頁底排按鈕：在按鈕底邊上方幾列（或整個畫面底部），找暗色圓角記號（亮度 < 200），相距 ≤ 1.5% 的記號歸成一群；
  * 群 k 與群 k+1 之間就是第 k 顆按鈕（實機：4 顆 → 5 群）。回傳各按鈕中心 x。
  */
-export function resultSlots(f: Frame, bottomY: number, rows: number): { slots: number[]; y: number } | null {
+export function resultSlots(
+  f: Frame,
+  bottomY: number,
+  rows: number,
+  [sx0, sx1]: [number, number] = [0.15, 0.85],
+): { slots: number[]; y: number } | null {
   const { width: W, height: H, data } = f;
   let best: { slots: number[]; y: number } | null = null;
   for (let dy = 1; dy <= rows; dy++) {
     const y = Math.round(bottomY * H) - dy;
     if (y < 0) break;
     const marks: number[] = [];
-    for (let x = Math.round(0.15 * W); x < Math.round(0.85 * W); x++) {
+    for (let x = Math.round(sx0 * W); x < Math.round(sx1 * W); x++) {
       const i = (y * W + x) * 4;
       if (0.299 * data[i]! + 0.587 * data[i + 1]! + 0.114 * data[i + 2]! < 200) marks.push(x);
     }
