@@ -73,7 +73,9 @@ export function decide(p: Perception, pat: Patterns): Decision {
     activity = 'flee';
     want = p.flee;
   }
-  const safer = p.danger ? dodge(p.danger, want) : null;
+  // 入口開著（時間停住、沒首領）：怪物都停住、不會有預警框 → 紅色只會是地板（實機 Cursed Abbey 紅地毯：
+  // 一直判成要閃避，往入口的方向被蓋掉，卡在入口前好幾分鐘）
+  const safer = p.danger && !entering ? dodge(p.danger, want) : null;
   if (safer) {
     activity = 'dodge';
     want = safer;

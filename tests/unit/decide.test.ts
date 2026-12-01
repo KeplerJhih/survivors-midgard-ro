@@ -27,6 +27,14 @@ describe('decide（移動優先順序）', () => {
     expect(decide({ ...base, target: ['right'], boss: true }, pat)).toEqual({ activity: 'kite', want: ['down'] });
   });
 
+  it('入口開著（時間停住、沒首領）不閃避：時間停住不會有攻擊，紅色區塊是地板（實機 Cursed Abbey 紅地毯，一直閃避、走不到入口）', () => {
+    const danger = { center: 0.9, dirs: [0.9, 0.9, 0.9, 0, 0, 0, 0, 0] };
+    const d = decide({ ...base, frozen: true, approach: ['down'], danger }, pat);
+    expect(d).toEqual({ activity: 'enter', want: ['down'] });
+    // 巢穴內打首領（時間也停住）照常閃避
+    expect(decide({ ...base, frozen: true, boss: true, danger }, pat).activity).toBe('dodge');
+  });
+
   it('催眠師螺旋太近 → 逃，但走向傳送門時不理', () => {
     expect(decide({ ...base, flee: ['down'] }, pat).activity).toBe('flee');
     expect(decide({ ...base, flee: ['down'], portal: ['up'] }, pat).activity).toBe('portal');
