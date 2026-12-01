@@ -549,7 +549,20 @@ function focusedButton(f: Frame, regions: Region[]): { x: number; y: number } | 
       // 會把底部技能列包進來 → 藍色技能圖示被當成焦點按鈕（實機 Valhalla MVP 戰：點了被動技能列）
       (((r.kind === 'panel' || r.kind === 'card') && r.fill >= 0.5) || (r.kind === 'other' && r.fill >= 0.3 && rh(r) <= 0.9 && r.y1 <= 0.95)),
   );
-  return box ? focusedButtonIn(f, box, 0.25) : null;
+  if (box) return focusedButtonIn(f, box, 0.25);
+  // 任務 NPC 視窗：靠左（實機 Altair 中心 0.40）、填滿率低（0.19，右邊有立繪）→ 上面的條件都不成立；
+  // 特徵是外框區塊裡包著一塊幾乎同寬的內容面板。按鈕邊框淡切不出來，只能靠「我來幫忙！」的焦點藍框
+  // （實機 Rachel Sanctuary：視窗開著、外掛什麼都沒點，遊戲一直停住）
+  const npc = regions.find(
+    (r) =>
+      r.kind === 'other' &&
+      Math.abs(cx(r) - 0.5) < 0.15 &&
+      rw(r) < 0.95 &&
+      rw(r) * rh(r) >= 0.15 &&
+      r.y1 <= 0.95 &&
+      regions.some((p) => p !== r && p.kind === 'panel' && inside(p, r, 0.01) && rw(p) >= 0.8 * rw(r) && rh(p) >= 0.4 * rh(r)),
+  );
+  return npc ? focusedButtonIn(f, npc, 0.25) : null;
 }
 
 /** 在 box 底部 bottomFrac 範圍內找焦點藍框按鈕（取最下排、同排取最右） */

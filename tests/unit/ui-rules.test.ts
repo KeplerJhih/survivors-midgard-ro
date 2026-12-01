@@ -938,4 +938,19 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
     expect(a && a.x < 0.2 && a.y < 0.3).toBeFalsy();
   });
+
+  it('靠左的任務 NPC 視窗：按鈕切不出來時，點右下有焦點藍框的「我來幫忙！」（實機 Rachel Sanctuary Altair：沒點、遊戲停住）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('other', 0.1594, 0.2852, 0.6469, 0.7148, 0.19, 232),
+      R('panel', 0.1656, 0.3368, 0.6406, 0.6426, 0.58, 246),
+      R('panel', 0.175, 0.5258, 0.6312, 0.622, 0.88, 254),
+    ];
+    // 「我來幫忙！」：白底、藍色空心焦點框
+    const f = draw([200, 200, 205], [{ x0: 0.58, y0: 0.665, x1: 0.64, y1: 0.705, fill: [250, 250, 252], border: [60, 120, 240] }], 291);
+    const a = decideByLayout(f, regions)!;
+    expect(a).toBeTruthy();
+    expect(a.x).toBeCloseTo(0.61, 1);
+    expect(a.y).toBeCloseTo(0.685, 1);
+  });
 });
