@@ -24,6 +24,19 @@ const BUTTON: RGB = [235, 240, 255];
 const SHADE: RGB = [50, 55, 30]; // 草地被 55% 遮罩壓暗
 const LEGEND: RGB = [217, 107, 13]; // LEGENDARY_COLOR
 
+describe('detectScreen：結算頁藍框橫跨很寬', () => {
+  it('藍框散在整排物品格上（帶物品後焦點移到格子）→ 算出的點擊位置不能超出畫面', () => {
+    // 實機 Rachel Sanctuary：藍色像素分布 0.33~0.83 → 舊算法「右緣 + 0.6 寬」= 1.12，點到畫面外
+    const f = paint(GRASS, [
+      { x0: 0.05, y0: 0.02, x1: 0.95, y1: 0.98, rgb: PANEL },
+      { x0: 0.33, y0: 0.86, x1: 0.35, y1: 0.9, rgb: BLUE_BORDER },
+      { x0: 0.81, y0: 0.86, x1: 0.83, y1: 0.9, rgb: BLUE_BORDER },
+    ]);
+    const a = detectScreen(f);
+    expect(a === null || (a.x >= 0 && a.x <= 1)).toBe(true);
+  });
+});
+
 describe('detectScreen', () => {
   it('結算頁：點主要按鈕（選擇目的地）右邊那顆（再玩一次）', () => {
     const f = paint(GRASS, [

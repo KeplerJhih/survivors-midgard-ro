@@ -115,7 +115,9 @@ export function detectScreen(f: Frame): ScreenAction | null {
   // 結算頁：大面積淺色面板 + 下方的主要按鈕（藍框）
   if (light >= 0.5) {
     const primary = scan(f, isPrimaryBorder, { x0: 0, x1: 1, y0: 0.8, y1: 1 });
-    if (primary.n >= 4) {
+    // 藍框是一顆按鈕的外框（寬 ≤ 0.3）；藍色像素散得很寬＝不是單顆按鈕（實機：帶物品後焦點在物品格，
+    // 算出「右緣 + 0.6 寬」= 1.12、點到畫面外）→ 交給結構判斷
+    if (primary.n >= 4 && primary.maxX - primary.minX + 1 <= 0.3 * W) {
       const bw = primary.maxX - primary.minX + 1;
       return {
         kind: 'result',
