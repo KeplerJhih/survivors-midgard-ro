@@ -988,4 +988,30 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
     expect(a?.kind).not.toBe('dialog');
   });
+
+  it('延伸到 HUD 帶的低填滿色塊：包住的技能列標題條不是對話框按鈕（實機 Rachel Sanctuary，第三種）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('other', 0.2062, 0.2027, 0.6734, 0.9278, 0.23, 230),
+      R('button', 0.4375, 0.8832, 0.5625, 0.9244, 0.55, 215),
+      R('button', 0.5719, 0.89, 0.6563, 0.9347, 0.5, 217),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a && a.y > 0.86).toBeFalsy();
+  });
+
+  it('準備畫面大面板（other）底排 5 顆在畫面底部 → 仍點最寬的「出發冒險」', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      // 實機準備畫面寬約 0.53（0.236~0.763）
+      R('other', 0.24, 0.1, 0.76, 0.96, 0.35, 240),
+      R('button', 0.31, 0.9, 0.35, 0.94, 0.6, 248),
+      R('button', 0.36, 0.9, 0.42, 0.94, 0.6, 248),
+      R('button', 0.43, 0.9, 0.49, 0.94, 0.6, 248),
+      R('button', 0.5, 0.9, 0.55, 0.94, 0.6, 248),
+      R('button', 0.56, 0.9, 0.7, 0.94, 0.6, 248),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions)!;
+    expect(a.x).toBeCloseTo(0.63, 2);
+  });
 });
