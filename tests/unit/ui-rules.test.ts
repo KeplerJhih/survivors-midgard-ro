@@ -875,4 +875,18 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const f = draw([200, 200, 205], [], 291);
     expect(decideByLayout(f, regions)?.kind).not.toBe('start-skill');
   });
+
+  it('武器面板的「切換」小圖示（寬 0.023）不算對話框按鈕（實機 Bio Laboratory，容器是特效色塊、兩鈕不重疊）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('other', 0.3484, 0.4158, 0.7063, 0.9622, 0.37, 226),
+      R('button', 0.8922, 0.5189, 0.9922, 0.5498, 0.48, 213),
+      R('button', 0.4047, 0.9175, 0.4281, 0.9485, 0.77, 242),
+      R('button', 0.3484, 0.9347, 0.3969, 0.9656, 0.35, 242),
+      R('button', 0.5094, 0.9725, 0.5828, 1, 0.32, 209),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    // 不點底部武器面板（0.34~0.43 × 0.91~0.97）
+    expect(a && a.y > 0.9 && a.x > 0.33 && a.x < 0.44).toBeFalsy();
+  });
 });
