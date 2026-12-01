@@ -924,4 +924,18 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
     expect(a && Math.abs(a.x - 0.403) < 0.02 && Math.abs(a.y - 0.55) < 0.02).toBeFalsy();
   });
+
+  it('左上「基本資訊」HUD 面板不是視窗：下方白色地磚不當成它的按鈕（實機 Rachel Sanctuary 大理石地板）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('button', 0.2562, 0, 0.2875, 0.0378, 0.65, 255),
+      R('other', 0.0391, 0.0103, 0.1797, 0.0309, 0.84, 218),
+      R('panel', 0.0078, 0.0378, 0.1797, 0.1718, 0.64, 246),
+      R('button', 0.0859, 0.1959, 0.125, 0.2405, 0.78, 255),
+      R('button', 0.0141, 0.2131, 0.05, 0.2405, 0.77, 255),
+      R('other', 0.0391, 0.2405, 0.0797, 0.3024, 0.61, 254),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a && a.x < 0.2 && a.y < 0.3).toBeFalsy();
+  });
 });

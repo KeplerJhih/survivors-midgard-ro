@@ -332,8 +332,11 @@ function decideCore(
   // 按鈕排所屬的面板：按鈕都在面板左右範圍內，且排位於面板內或緊貼其下方（≤ 8%）。
   // 容器也接受直立的 card（選地圖右側面板被歸為 card），以及面積 ≥ 10% 的 other
   // （準備畫面大面板內含許多子面板、填滿率低被歸為 other）
+  // 左上「基本資訊」HUD 面板（固定在 0~0.2 × 0~0.18）不是視窗：亮色地板上，它下方的白色地磚會被當成它的按鈕
+  // （實機 Rachel Sanctuary 大理石地板：點到地板）
+  const hudPanel = (r: Region) => r.x1 <= 0.22 && r.y1 <= 0.2;
   const containers = regions.filter(
-    (r) => r.kind === 'panel' || r.kind === 'card' || (r.kind === 'other' && rw(r) * rh(r) >= 0.1),
+    (r) => !hudPanel(r) && (r.kind === 'panel' || r.kind === 'card' || (r.kind === 'other' && rw(r) * rh(r) >= 0.1)),
   );
   const container = (row: Region[]) =>
     containers
