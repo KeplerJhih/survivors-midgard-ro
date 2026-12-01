@@ -507,7 +507,7 @@ function decideCore(
   // MVP 寶箱：高窄置中面板，切得出的按鈕只有中間的「+N z」小標籤（底部［全部販賣］［繼續］太小切不出來）
   // → 點標籤右下方的「繼續」。實機（Niflheim，640×291）：標籤中心 (0.5, 0.763)、繼續 (0.543, 0.914)，
   // 原本被當成選地圖右下角按鈕，一直點標籤、最後靠 Enter 才關掉（每次多花 5~9 秒）
-  const chest = mvpChest(regions, buttons);
+  const chest = mvpChest(f, regions, buttons);
   if (chest) return { kind: 'modal', ...chest };
   // 大區塊右下角獨自一排的按鈕（選地圖「選擇 ▶」：返回/狂熱太小切不出來，只剩它）
   const corner = cornerButton(regions, buttons, isWide);
@@ -828,7 +828,7 @@ function topBand(f: Frame, r: Region): number[] {
 }
 
 /** 大區塊（面板或直立卡片，面積 ≥ 15%）底部 25% 內、同排沒有其他按鈕、靠右半邊的最下方按鈕 */
-function mvpChest(regions: Region[], buttons: Region[]): { x: number; y: number } | null {
+function mvpChest(f: Frame, regions: Region[], buttons: Region[]): { x: number; y: number } | null {
   const box = regions.find((r) => (r.kind === 'panel' || r.kind === 'card') && rh(r) >= 0.75 && rw(r) >= 0.25 && rw(r) <= 0.5 && Math.abs(cx(r) - 0.5) < 0.05);
   if (!box) return null;
   const inBox = buttons.filter((b) => inside(b, box, 0.01));
@@ -836,6 +836,11 @@ function mvpChest(regions: Region[], buttons: Region[]): { x: number; y: number 
   const badge = inBox[0]!;
   const rel = (cy(badge) - box.y0) / rh(box);
   if (rw(badge) > 0.08 || Math.abs(cx(badge) - cx(box)) > 0.02 || rel < 0.65 || rel > 0.85) return null;
+  // 標籤下方找得到焦點藍框就點它：寶箱只有一件（如腐化碎片）時底部只有置中的「確定」，
+  // 照「標籤右下」點會落在右邊空白（實機 Valhalla：點 3 次空白才靠 Enter 關掉）
+  const below = { ...box, y0: badge.y1 };
+  const focus = focusedButtonIn(f, below, 1);
+  if (focus) return focus;
   return { x: cx(badge) + 0.113 * rw(box), y: Math.min(box.y1 - 0.01, cy(badge) + 0.151) };
 }
 

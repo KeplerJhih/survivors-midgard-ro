@@ -886,6 +886,22 @@ describe('MVP 寶箱', () => {
   });
 });
 
+describe('MVP 寶箱：只有一顆置中的「確定」', () => {
+  it('寶箱只有一件（腐化碎片）時底部只有置中「確定」（焦點藍框）→ 點它，不點右邊空白（實機 Valhalla：點 3 次空白才靠 Enter 關掉）', () => {
+    const BG: RGB = [248, 248, 248];
+    const FOCUS: RGB = [77, 107, 199];
+    const f = draw(BG, [{ x0: 0.486, y0: 0.82, x1: 0.515, y1: 0.875, fill: [235, 240, 255], border: FOCUS }], 291);
+    const regions: Region[] = [
+      { kind: 'panel', x0: 0.309, y0: 0.089, x1: 0.691, y1: 0.911, fill: 0.84, luma: 247 },
+      { kind: 'button', x0: 0.477, y0: 0.687, x1: 0.523, y1: 0.715, fill: 0.53, luma: 246 },
+    ];
+    const a = decideByLayout(f, regions)!;
+    expect(a.kind).toBe('modal');
+    expect(a.x).toBeCloseTo(0.5, 2);
+    expect(Math.abs(a.y - 0.847)).toBeLessThan(0.02);
+  });
+});
+
 describe('戰鬥畫面底部 HUD 不當成對話框', () => {
   it('武器面板兩顆小鈕在場景色塊（other）正下方 → 不是對話框按鈕排（實機 Valhalla MVP 戰：點到「點擊：切換」換了武器）', () => {
     // 實機版面（取自錄下的畫面）：大塊 other 是角色特效範圍；兩顆 button 是底部武器面板內的圖示 / 提示字
