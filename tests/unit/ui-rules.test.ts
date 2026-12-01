@@ -963,4 +963,18 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
     expect(a && a.y > 0.9 && a.x > 0.33 && a.x < 0.44).toBeFalsy();
   });
+
+  it('底部技能列 / 被動技能列的標題條不是「緊貼面板下方」的對話框按鈕（實機 Rachel Sanctuary 亮色地板被切成面板）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('panel', 0, 0.6117, 0.2516, 0.8419, 0.63, 229),
+      R('panel', 0.3969, 0.6151, 0.8516, 0.8419, 0.54, 241),
+      R('button', 0.4375, 0.8832, 0.5625, 0.9244, 0.55, 215),
+      R('other', 0.3484, 0.89, 0.4297, 0.9107, 0.78, 214),
+      R('button', 0.5719, 0.89, 0.6563, 0.9347, 0.5, 217),
+      R('button', 0.4047, 0.9175, 0.4281, 0.9485, 0.77, 242),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a && a.y > 0.86).toBeFalsy();
+  });
 });
