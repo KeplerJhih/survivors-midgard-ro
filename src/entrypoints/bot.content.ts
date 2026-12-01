@@ -64,6 +64,9 @@ export default defineContentScript({
     const sampleHi = createCanvasSampler(canvas, 320);
     // UI 結構解析需要較高解析度（按鈕外框 1~2px）
     const sampleUI = createSmoothCanvasSampler(canvas, 640);
+    // 指示圓盤、入口名稱：門檻是在直接縮圖（不平滑）的畫面上量的（名稱 1px 黑框、距離數字的純白像素），
+    // 平滑縮圖會把它們抹成灰色 → 認不出（實機 Cursed Abbey：入口名稱、指示圓盤都看不到，卡在入口前 4 分鐘）
+    const sampleUIRaw = createCanvasSampler(canvas, 640);
     const sampleObj = createCanvasSamplerByHeight(canvas, SAMPLE_HEIGHT);
     const sampleMinimap = createCropSampler(canvas, MINIMAP_REGION);
     // 原生解析度整張畫面：只在同步遊戲設定（讀暫停選單勾選框）時用，平常不取（每張約 18MB）
@@ -135,7 +138,7 @@ export default defineContentScript({
       },
       findIndicators: () => {
         // 640 寬：圓盤下方的距離數字（字級 11）在 320 寬只剩 1~2px、與背景混色
-        const frame = sampleUI();
+        const frame = sampleUIRaw();
         return frame ? findIndicators(frame) : null;
       },
       probeDanger: () => {
@@ -156,12 +159,12 @@ export default defineContentScript({
         set: (v) => void ((window as unknown as { __msbotWon?: boolean }).__msbotWon = v),
       },
       portalLabel: () => {
-        const frame = sampleUI();
+        const frame = sampleUIRaw();
         return frame ? findPortalLabel(frame) : null;
       },
       autoPickWanted: () => settings.game.autoPick === 'on',
       routeLabel: () => {
-        const frame = sampleUI();
+        const frame = sampleUIRaw();
         return frame ? findPortalLabel(frame, settings.bot.karmaRoute === 'valhalla' ? VALHALLA_LABEL : NIFLHEIM_LABEL) : null;
       },
       approachExit: () => {
