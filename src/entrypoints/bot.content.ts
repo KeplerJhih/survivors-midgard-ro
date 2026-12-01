@@ -49,10 +49,14 @@ export default defineContentScript({
     // 除錯紀錄（__msbot.trace() / __msbot.screens()）：送出的按鍵 / 點擊與當下的畫面判斷
     const trace = createTrace();
     const shots = createFrameKeeper<Frame>();
+    // 方向鍵很頻繁（實機 300 筆 109 秒就被方向鍵塞滿、視窗紀錄全被擠掉）→ 只在剛看到視窗時記（查主選單換角色那類問題用）
+    let lastSeeAt = -Infinity;
+    const DIR_KEYS = new Set(['up', 'down', 'left', 'right']);
     const keyboard = createKeyboard(canvas, {
       onSend: (type, name) => {
         log.debug(type, name);
-        if (type === 'keydown') trace.add(performance.now(), `key:${name}`);
+        const t = performance.now();
+        if (type === 'keydown' && (!DIR_KEYS.has(name) || t - lastSeeAt < 5000)) trace.add(t, `key:${name}`);
       },
     });
     const sample = createCanvasSampler(canvas);
@@ -121,7 +125,8 @@ export default defineContentScript({
         const act = detectScreenIn(frame);
         if (act) {
           const what = `${act.kind}@${act.x.toFixed(3)},${act.y.toFixed(3)}`;
-          trace.add(performance.now(), `see:${what}`);
+          lastSeeAt = performance.now();
+          trace.add(lastSeeAt, `see:${what}`);
           shots.add(performance.now(), what, frame);
         }
         return act;
