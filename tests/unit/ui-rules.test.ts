@@ -904,4 +904,13 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(f, regions);
     expect(a && a.y > 0.86).toBeFalsy();
   });
+
+  it('技能列面板的淡藍色標題條（實心）不是焦點藍框（外框是空心的）（實機 Lighthalzen MVP 戰）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [R('other', 0.4234, 0.3058, 0.6875, 0.9278, 0.42, 224)];
+    // 被動技能列標題條：整塊淡藍
+    const f = draw([200, 200, 205], [{ x0: 0.57, y0: 0.885, x1: 0.66, y1: 0.915, fill: [190, 210, 250], border: [190, 210, 250] }], 291);
+    const a = decideByLayout(f, regions);
+    expect(a && a.y > 0.86).toBeFalsy();
+  });
 });

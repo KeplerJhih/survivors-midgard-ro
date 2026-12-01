@@ -588,6 +588,16 @@ function focusedButtonIn(f: Frame, box: Region, bottomFrac: number): { x: number
     const perimeter = 2 * (mxx - mnx + mxy - mny + 2);
     // 寬到 0.4：勝利選擇的「以無盡模式繼續」寬 0.27W（實機）
     if (w < 0.02 || w > 0.4 || h < 0.015 || h > 0.1 || n < perimeter * 0.3) continue;
+    // 焦點框是空心的外框（裡面是按鈕底色）；實心的淡藍塊是技能列面板的標題條（實機 MVP 戰：點了被動技能列）
+    const ix0 = mnx + Math.round(0.3 * (mxx - mnx)), ix1 = mxx - Math.round(0.3 * (mxx - mnx));
+    const iy0 = mny + Math.round(0.3 * (mxy - mny)), iy1 = mxy - Math.round(0.3 * (mxy - mny));
+    let inner = 0, innerBlue = 0;
+    for (let y = iy0; y <= iy1; y++)
+      for (let x = ix0; x <= ix1; x++) {
+        inner++;
+        if (ok[y * W + x]) innerBlue++;
+      }
+    if (inner > 0 && innerBlue > 0.5 * inner) continue;
     const c = { x: (mnx + mxx + 1) / 2 / W, y: (mny + mxy + 1) / 2 / H };
     // 取最下面一排；同一排有好幾個藍框時取最右邊（遊戲對話框的主要動作放最後，如寶箱「繼續」在「全部販賣」右邊）
     if (!best || c.y > best.y + 0.02 || (Math.abs(c.y - best.y) <= 0.02 && c.x > best.x)) best = c;
