@@ -149,6 +149,83 @@ export function findIndicators(f: Frame): Indicator[] {
       ...(nearEdge ? {} : { inner: true }),
     });
   }
+  for (const d of discsOnDarkBackground(f)) {
+    if (out.some((o) => Math.hypot(o.x - d.x, o.y - d.y) < d.size)) continue;
+    out.push(d);
+  }
+  return out;
+}
+
+/**
+ * 圓盤畫在黑色虛空上（實機 Cursed Abbey）：外環有缺口（箭頭那段、偏暗像素），圓盤內的暗色與背景連成一大塊，
+ * 上面的「深色圓塊」判斷整個排除 → 改從圓盤正下方的白色距離數字往上找一圈外環。
+ * 只收外環外側是暗背景的（亮背景上的圓盤上面已認得出）；一律當入口頭像圓盤（face）
+ */
+function discsOnDarkBackground(f: Frame): Indicator[] {
+  const { width: W, height: H, data } = f;
+  const L = (x: number, y: number) => {
+    const i = (Math.round(y) * W + Math.round(x)) * 4;
+    return luma(data[i]!, data[i + 1]!, data[i + 2]!);
+  };
+  // 白色像素（距離數字）分群
+  const pts: [number, number][] = [];
+  for (let y = 0; y < H; y++)
+    for (let x = 0; x < W; x++) {
+      const i = (y * W + x) * 4;
+      // 數字是白字＋黑框，直接縮圖常只取到偏灰的白（實機 640 寬：一張取到 4~5 個 ≥200、下一張 1~2 個）→ 門檻 180
+      if (Math.min(data[i]!, data[i + 1]!, data[i + 2]!) < 180) continue;
+      if (HUD_ZONES.some((z) => x / W >= z.x0 && x / W <= z.x1 && y / H >= z.y0 && y / H <= z.y1)) continue;
+      // 右側傷害統計面板（白字，實機到 0.68H）：上面 HUD 範圍只到 0.58
+      if (x / W >= 0.85 && y / H <= 0.72) continue;
+      pts.push([x, y]);
+    }
+  if (pts.length > 4000) return []; // 大片白色（視窗、結算頁）
+  const gap = Math.max(2, 0.012 * H);
+  const clusters: { x0: number; x1: number; y0: number; y1: number; n: number }[] = [];
+  for (const [x, y] of pts) {
+    const c = clusters.find((c) => x >= c.x0 - gap && x <= c.x1 + gap && y >= c.y0 - gap && y <= c.y1 + gap);
+    if (c) (c.x0 = Math.min(c.x0, x)), (c.x1 = Math.max(c.x1, x)), (c.y0 = Math.min(c.y0, y)), (c.y1 = Math.max(c.y1, y)), c.n++;
+    else clusters.push({ x0: x, x1: x, y0: y, y1: y, n: 1 });
+  }
+  const out: Indicator[] = [];
+  const N = 32;
+  const ringLike = (l: number) => l >= 70 && l < 200;
+  for (const c of clusters) {
+    if (c.n < 2 || c.y1 - c.y0 > 0.04 * H || c.x1 - c.x0 > 0.1 * H) continue;
+    const gx = (c.x0 + c.x1) / 2;
+    let best: { cx: number; cy: number; d: number; score: number } | null = null;
+    for (let d = 0.05 * H; d <= 0.08 * H; d += 0.005 * H) {
+      const r = d / 2 - 0.6;
+      for (let cy = c.y1 - 1.3 * d; cy <= c.y0 - 0.55 * d; cy += 1)
+        for (let cx = gx - 0.3 * d; cx <= gx + 0.3 * d; cx += 1) {
+          if (cx - d < 0 || cx + d >= W || cy - d < 0 || cy + d >= H) continue;
+          let ring = 0;
+          let outside = 0;
+          for (let k = 0; k < N; k++) {
+            const a = (2 * Math.PI * k) / N;
+            if (ringLike(L(cx + r * Math.cos(a), cy + r * Math.sin(a)))) ring++;
+            if (ringLike(L(cx + (d / 2 + 2.5) * Math.cos(a), cy + (d / 2 + 2.5) * Math.sin(a)))) outside++;
+          }
+          const score = ring / N;
+          if (score < 0.6 || outside / N > 0.35) continue;
+          // 圓盤內部是深色底（＋頭像）：牆面亮點周圍被誤認成外環時，內部是亮的牆面紋理（實機誤判 5 處）
+          let dark = 0;
+          let tot = 0;
+          for (let yy = -d / 3; yy <= d / 3; yy += 1)
+            for (let xx = -d / 3; xx <= d / 3; xx += 1) {
+              if (xx * xx + yy * yy > (d / 3) ** 2) continue;
+              tot++;
+              if (L(cx + xx, cy + yy) < 70) dark++;
+            }
+          if (dark < 0.35 * tot) continue;
+          if (!best || score > best.score) best = { cx, cy, d, score };
+        }
+    }
+    if (!best) continue;
+    const nearEdge = Math.min(best.cx, W - best.cx, best.cy, H - best.cy) <= EDGE_BAND * H;
+    if (!nearEdge) continue;
+    out.push({ kind: 'target', x: (best.cx - W / 2) / H, y: (best.cy - H / 2) / H, icon: [0, 0, 0], size: Math.max(best.d / H, LARGE_DISC), face: true });
+  }
   return out;
 }
 

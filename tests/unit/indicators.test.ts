@@ -162,3 +162,46 @@ describe('resolvePurple', () => {
     expect(resolvePurple([big], true)[0]!.kind).toBe('target');
   });
 });
+
+describe('findIndicators：圓盤畫在黑色虛空上', () => {
+  // 實機 Cursed Abbey（640 寬取樣）：入口圓盤直徑約 19px（0.065H），灰色外環、裡面暗＋頭像，正下方白色距離數字；
+  // 圓盤外也是黑色虛空 → 深色底圓與背景連成一大塊，原本的「深色圓塊」判斷整個排除
+  const W2 = 640;
+  const H2 = 291;
+  function voidFrame(cx: number, cy: number, d: number): Frame {
+    const data = new Uint8ClampedArray(W2 * H2 * 4);
+    for (let i = 0; i < W2 * H2; i++) data.set([22, 22, 24, 255], i * 4);
+    for (let y = 0; y < H2; y++)
+      for (let x = 0; x < W2; x++) {
+        const r = Math.hypot(x - cx, y - cy);
+        // 外環：朝目標方向那段是箭頭、環上也有偏暗的像素 → 有缺口，裡面的暗色跟虛空連在一起
+        const a = Math.atan2(y - cy, x - cx);
+        if (r >= d / 2 - 1.2 && r <= d / 2 && Math.abs(a + Math.PI / 2) > 0.5) data.set([95, 92, 88, 255], (y * W2 + x) * 4);
+        if (r <= 3) data.set([120, 70, 60, 255], (y * W2 + x) * 4); // 暗色頭像
+      }
+    // 距離數字「33」：圓盤下方 0.7d，兩個 2×3 的白塊
+    for (const dx of [-2, 2])
+      for (let y = 0; y < 3; y++)
+        for (let x = 0; x < 2; x++) data.set([255, 255, 255, 255], ((Math.round(cy + 0.7 * d) + y) * W2 + cx + dx + x) * 4);
+    return { width: W2, height: H2, data };
+  }
+
+  it('靠「外環＋下方距離數字」認出入口頭像圓盤', () => {
+    const list = findIndicators(voidFrame(224, 80, 19));
+    const t = list.find((i) => i.face);
+    expect(t).toBeDefined();
+    expect(t!.kind).toBe('target');
+    expect(t!.x).toBeCloseTo((224 - 320) / 291, 1);
+    expect(t!.y).toBeCloseTo((80 - 145.5) / 291, 1);
+  });
+
+  it('只有白點、沒有外環（傷害數字）→ 不算', () => {
+    const f = voidFrame(224, 80, 19);
+    for (let y = 0; y < 291; y++)
+      for (let x = 0; x < 640; x++) {
+        const i = (y * 640 + x) * 4;
+        if (f.data[i] === 95) (f.data as Uint8ClampedArray).set([22, 22, 24], i);
+      }
+    expect(findIndicators(f).filter((i) => i.face)).toHaveLength(0);
+  });
+});
