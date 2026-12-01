@@ -353,6 +353,21 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a.keep?.length).toBe(2);
   });
 
+  it('物品格邊框差不到 5（門檻 5 也時有時無）→ 再降到 4 找（實機 Payon Cave 傳說 2 件：8 張畫面一半切不出來，打倒 MVP 卻一件都沒帶）', () => {
+    const FOCUS: RGB = [77, 107, 199];
+    const P: RGB = [247, 247, 247];
+    const f = draw(GRASS, [
+      { x0: 0.161, y0: 0.014, x1: 0.839, y1: 0.986, fill: P, border: [150, 155, 170] },
+      { x0: 0.464, y0: 0.814, x1: 0.495, y1: 0.887, fill: P, border: [243, 243, 243] }, // 邊框只差 4
+      { x0: 0.505, y0: 0.814, x1: 0.536, y1: 0.887, fill: P, border: [243, 243, 243] },
+      { x0: 0.345, y0: 0.912, x1: 0.48, y1: 0.97, fill: FOCUS, border: FOCUS },
+      { x0: 0.353, y0: 0.924, x1: 0.475, y1: 0.959, fill: BTN, border: BTN },
+    ], 291);
+    const a = decideByLayout(f, parseLayout(f))!;
+    expect(a.kind).toBe('result');
+    expect(a.keep?.length).toBe(2);
+  });
+
   it('只切出 1 格、左邊還有一格物品圖示（格子沒切出來）→ 用格寬推格距往左補（實機：評分最高的左格沒帶）', () => {
     const FOCUS: RGB = [77, 107, 199];
     const P: RGB = [247, 247, 247];

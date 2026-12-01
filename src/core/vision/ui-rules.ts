@@ -76,7 +76,8 @@ export function decideByLayout(
   // 物品少時格子、分頁鈕的邊框在取樣圖上太淡（亮度差 < 18），全部和大面板連成一塊 → 用較細的邊緣門檻再切一次
   // （實機 Turtle Island：只有 1 件傳說可帶，0 格 → 一件都沒帶就離開。門檻 8 切得出 0.484~0.516 × 0.808~0.887）
   // 還是切不出來再降到 5（實機 Cursed Abbey 無盡模式：傳說 2 件的邊框差不到 8，門檻 8 也切不出來 → 一件都沒帶）
-  for (const edge of [8, 5]) {
+  // 再降到 4（實機 Payon Cave 傳說 2 件：門檻 5 在 8 張畫面裡一半切不出來 → 等不到、退回 3 次後一件都沒帶就離開；門檻 4 每張都切得出 2 格）
+  for (const edge of [8, 5, 4]) {
     if (found.length) break;
     const fine = parseLayout(f, { edge });
     found = keepTiles(fine, f.width / f.height);
