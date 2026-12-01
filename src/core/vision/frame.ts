@@ -71,6 +71,44 @@ export function createCanvasSampler(source: HTMLCanvasElement, width = 160): () 
   };
 }
 
+/**
+ * 縮小步驟：每步最多縮 2 倍（逐次減半，最後一步到目標大小）。
+ * 雙線性一次縮超過 2 倍會跳過像素：高 DPR 畫布（實機 3136 寬）一次縮到 640，1px 的卡片 / 按鈕邊框整條消失
+ */
+export function halvingSteps(w: number, h: number, dw: number, dh: number): [number, number][] {
+  const steps: [number, number][] = [];
+  while (w / 2 > dw) {
+    w = Math.round(w / 2);
+    h = Math.round(h / 2);
+    steps.push([w, h]);
+  }
+  steps.push([dw, dh]);
+  return steps;
+}
+
+/** 與 createCanvasSampler 相同，但逐次減半縮小（保留細邊框）：給 UI 版面解析用 */
+export function createSmoothCanvasSampler(source: HTMLCanvasElement, width: number): () => Frame | null {
+  const temps: HTMLCanvasElement[] = [];
+  const off = document.createElement('canvas');
+  const ctx = off.getContext('2d', { willReadFrequently: true });
+  return () => {
+    if (!ctx || source.width === 0 || source.height === 0) return null;
+    const height = Math.max(1, Math.round((width * source.height) / source.width));
+    const steps = halvingSteps(source.width, source.height, width, height);
+    let src: CanvasImageSource = source;
+    let [sw, sh] = [source.width, source.height];
+    steps.forEach(([w, h], i) => {
+      const last = i === steps.length - 1;
+      const c = last ? off : (temps[i] ??= document.createElement('canvas'));
+      if (c.width !== w || c.height !== h) (c.width = w), (c.height = h);
+      const cx = last ? ctx : c.getContext('2d');
+      cx?.drawImage(src, 0, 0, sw, sh, 0, 0, w, h);
+      [src, sw, sh] = [c, w, h];
+    });
+    return ctx.getImageData(0, 0, width, height);
+  };
+}
+
 /** 依固定「高度」取樣（寬度隨長寬比）：樣板比對需要與視窗高度成正比的世界縮放 */
 export function createCanvasSamplerByHeight(source: HTMLCanvasElement, height: number): () => Frame | null {
   const off = document.createElement('canvas');
