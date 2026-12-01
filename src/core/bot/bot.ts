@@ -773,6 +773,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // 初始技能＝新一局開頭（轉職選技能約 1 分鐘、一定早於打倒 MVP）→ 重設上一局的狀態。
         // 實機：停外掛時上一局（打倒過 MVP）結束、手動開新局 → 結算頁不是外掛離開的、沒重設 → 新局付 zeny 帶了物品
         if (act.kind === 'start-skill' && wonMvpThisRun) newRun();
+        // MVP 勝利選擇視窗只在打倒 MVP 後出現：首領一死就跳出來（HUD 被蓋住、血條消失不到 5 秒），
+        // 點完回地圖巢穴戰狀態就清掉 → 原本的「血條消失 5 秒＋HUD 在」條件來不及成立（實機 Rachel Sanctuary / Valhalla）。
+        // 最近 1 分鐘內有看到首領血條才算（同款版面的誤判不會讓沒打倒的結算頁變成免費帶）
+        if (act.victory && t - lastBossAt < 60000) setWon(true);
         if (act.kind === 'dialog' || act.kind === 'result' || act.kind === 'start-skill') {
           if (state.frozen) lairDialog = true;
           else mvpFight = false;

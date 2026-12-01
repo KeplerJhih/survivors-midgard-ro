@@ -444,7 +444,7 @@ function decideCore(
   }
   // 小面板內上下疊兩顆等寬的寬按鈕（MVP 勝利「繼續無盡模式／結束本局」）→ 點上面那顆（遊戲預設焦點、主要選項）
   const stacked = stackedPair(regions, buttons) ?? mergedStack(regions);
-  if (stacked) return tap('dialog', stacked);
+  if (stacked) return { ...tap('dialog', stacked), victory: true };
   // 置中、獨立的亮區塊，且周圍被壓暗（遮罩）→ 對話框；按鈕一律靠右下（ALIGNMENT_END）→ 點右下角
   // 實機：「不存放就離開？」的兩顆小按鈕邊框太淡切不出來，整個對話框被當成一塊
   const dlg = dimmedDialog(f, regions);

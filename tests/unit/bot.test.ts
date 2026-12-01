@@ -2293,6 +2293,53 @@ describe('巢穴判斷：亮地板偶發的單張誤判視窗', () => {
   });
 });
 
+describe('打倒過 MVP：勝利選擇視窗', () => {
+  it('首領一死就跳出「擊敗 MVP！要繼續戰鬥嗎？」（HUD 被蓋住、血條消失不到 5 秒）→ 點它時記下打倒過 MVP', () => {
+    // 實機 Rachel Sanctuary / Valhalla：勝利視窗馬上出現，點完回地圖巢穴戰狀態就清掉，原本的「血條消失 5 秒＋HUD 在」條件來不及成立
+    let t = 0;
+    let bar = 0.003;
+    let win = false;
+    const store = { v: false };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        bossBar: () => bar,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => (win ? { kind: 'dialog', x: 0.5, y: 0.55, victory: true } : null),
+        pointer: { tap: async () => void (win = false) },
+      },
+    );
+    for (; t < 6000; t += 250) bot.tick();
+    bar = 0;
+    win = true;
+    for (; t < 9000; t += 250) bot.tick();
+    expect(store.v).toBe(true);
+  });
+
+  it('最近沒打過首領時出現的同款視窗不算（不誤記成免費帶物品）', () => {
+    let t = 0;
+    let win = true;
+    const store = { v: false };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        bossBar: () => 0,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => (win ? { kind: 'dialog', x: 0.5, y: 0.55, victory: true } : null),
+        pointer: { tap: async () => void (win = false) },
+      },
+    );
+    for (; t < 5000; t += 250) bot.tick();
+    expect(store.v).toBe(false);
+  });
+});
+
 describe('巢穴判斷：沒看到傳送也能認出', () => {
   it('時鐘停住＋首領血條連續 8 秒以上 → 巢穴戰，打完記下打倒過 MVP', () => {
     let t = 0;

@@ -42,6 +42,8 @@ export interface ScreenAction {
   alt?: { x: number; y: number };
   /** 升級視窗：要點的是底部未勾的［隨機選擇］（不是卡片） */
   autoPick?: true;
+  /** MVP 勝利選擇視窗（「擊敗 MVP！要繼續戰鬥嗎？」上下兩顆寬按鈕）：只在打倒 MVP 後出現 */
+  victory?: true;
 }
 
 const isLight = (r: number, g: number, b: number) =>

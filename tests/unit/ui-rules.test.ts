@@ -497,6 +497,7 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a).not.toBeNull();
     expect(a.y).toBeLessThan(0.57);
     expect(a.y).toBeGreaterThan(0.51);
+    expect(a.victory).toBe(true); // 只在打倒 MVP 後出現 → 標記給外掛記下「打倒過 MVP」
   });
 
   it('MVP 勝利選擇：兩顆按鈕被合併成一塊 → 點上半部（繼續無盡模式）', () => {
@@ -508,6 +509,7 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a).not.toBeNull();
     expect(a.y).toBeGreaterThan(0.53);
     expect(a.y).toBeLessThan(0.56);
+    expect(a.victory).toBe(true);
   });
 
   it('無盡模式結算：底排只切出頭尾兩顆 → 點空隙前 1/4（再玩一次）', () => {
