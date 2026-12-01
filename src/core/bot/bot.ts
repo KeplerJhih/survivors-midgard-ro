@@ -344,6 +344,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         if (hp && resultLeftPending) {
           resultLeftPending = false;
           setWon(false);
+          // 上一局的巢穴戰狀態也要清：結算頁、初始技能畫面時鐘都停著，點擊時不會清掉 mvpFight
+          // → 新局一開始就因「首領血條消失 5 秒」又標成打倒過 MVP（實機：新局沒打倒也當成免費帶）
+          mvpFight = false;
+          lairDialog = false;
           keepTaken = 0;
           keepPageTaps = 0;
           keepMaxLen = 0;

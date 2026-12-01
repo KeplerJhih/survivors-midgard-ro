@@ -2423,6 +2423,53 @@ describe('入口在畫面上：看名稱', () => {
 });
 
 describe('破關帶回：外掛重新載入後仍記得打倒過 MVP', () => {
+  it('巢穴打倒 MVP 後結算、開新局 → 新局不沿用「打倒過 MVP」（實機：新局一開始就又標成打倒，沒打倒死掉會付 zeny 帶）', () => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let bar = 0;
+    let phase: 'run' | 'result' | 'next' = 'run';
+    const store = { v: false };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (phase === 'result') return null;
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        bossBar: () => (phase === 'run' ? bar : 0),
+        approachExit: () => ['up'],
+        readHp: () => (phase === 'result' ? null : { fill: 20, low: false }),
+        readMinimap: () => (phase === 'result' ? null : { player: { x: 40, y: 40 }, boss: null }),
+        detectScreen: () => (phase === 'result' ? { kind: 'result', x: 0.47, y: 0.94, keep: [], keepTabs: [] } : null),
+        pointer: { tap: async () => {} },
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(4000);
+    frozenClock = true;
+    run(4000);
+    bar = 0.003;
+    for (let i = 0; i < 24; i++) (bar -= 0.0001), run(500);
+    bar = 0;
+    run(8000);
+    expect(store.v).toBe(true);
+    phase = 'result';
+    run(20000);
+    phase = 'next';
+    frozenClock = false;
+    run(15000);
+    expect(store.v).toBe(false);
+  });
+
   it('wonMvp.get() 為 true → 結算頁先帶物品再點再玩一次', () => {
     let t = 0;
     let inRun = false;
