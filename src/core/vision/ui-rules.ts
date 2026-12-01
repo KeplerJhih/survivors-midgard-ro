@@ -335,8 +335,10 @@ function decideCore(
   // 左上「基本資訊」HUD 面板（固定在 0~0.2 × 0~0.18）不是視窗：亮色地板上，它下方的白色地磚會被當成它的按鈕
   // （實機 Rachel Sanctuary 大理石地板：點到地板）
   const hudPanel = (r: Region) => r.x1 <= 0.22 && r.y1 <= 0.2;
+  // 上緣貼著畫面頂端（y0 ≈ 0）的是場景切出來的大塊，不是視窗（結算頁最高 0.014；實機 Rachel Sanctuary 巢穴入口亮地板）
+  const touchesTop = (r: Region) => r.y0 < 0.005;
   const containers = regions.filter(
-    (r) => !hudPanel(r) && (r.kind === 'panel' || r.kind === 'card' || (r.kind === 'other' && rw(r) * rh(r) >= 0.1)),
+    (r) => !hudPanel(r) && !touchesTop(r) && (r.kind === 'panel' || r.kind === 'card' || (r.kind === 'other' && rw(r) * rh(r) >= 0.1)),
   );
   const container = (row: Region[]) =>
     containers

@@ -1016,4 +1016,15 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions)!;
     expect(a.x).toBeCloseTo(0.63, 2);
   });
+
+  it('貼著畫面頂端的大面板（場景）不是視窗：裡面兩塊亮地磚不是按鈕（實機 Rachel Sanctuary MVP 巢穴入口）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('panel', 0.2859, 0, 0.8016, 0.4433, 0.66, 219),
+      R('button', 0.2953, 0.3746, 0.3625, 0.4227, 0.5, 225),
+      R('button', 0.5422, 0.3746, 0.5797, 0.4158, 0.7, 225),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a?.kind).not.toBe('dialog');
+  });
 });
