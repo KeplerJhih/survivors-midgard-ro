@@ -209,3 +209,26 @@ describe('approachExit：大片淡藍水面不是出口', () => {
     expect(dirs).toContain('up');
   });
 });
+
+describe('approachExit：640 寬畫面（門檻依畫面面積換算）', () => {
+  // 實機 Turtle Island → Valhalla 巢穴：160 寬取樣時出口光圈斷成 5~7 點的碎片（門檻 20 認不出），
+  // 勝利後在巢穴繞好幾分鐘 → 改用 640 寬取樣；640 寬時出口約 440 點、水面 / 面板碎片最多約 130 點
+  const W = 640, H = 291;
+  const frame = (blobs: { x: number; y: number; r: number }[]) => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) data.set([90, 110, 60, 255], i * 4);
+    for (const b of blobs)
+      for (let dy = -b.r; dy <= b.r; dy++)
+        for (let dx = -b.r; dx <= b.r; dx++)
+          if (dx * dx + dy * dy <= b.r * b.r) data.set([160, 215, 250, 255], ((Math.round(b.y * H) + dy) * W + Math.round(b.x * W) + dx) * 4);
+    return { width: W, height: H, data };
+  };
+  it('只有約 130 點的淡藍碎片（水面反光）→ 不是出口', () => {
+    expect(approachExit(frame([{ x: 0.25, y: 0.84, r: 6 }]))).toBeNull();
+  });
+  it('約 440 點的出口光 → 找得到', () => {
+    const d = approachExit(frame([{ x: 0.71, y: 0.71, r: 12 }, { x: 0.25, y: 0.84, r: 6 }]))!;
+    expect(d).toContain('right');
+    expect(d).toContain('down');
+  });
+});

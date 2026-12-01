@@ -175,7 +175,8 @@ export default defineContentScript({
         return frame ? findPortalLabel(frame, settings.bot.karmaRoute === 'valhalla' ? VALHALLA_LABEL : NIFLHEIM_LABEL) : null;
       },
       approachExit: () => {
-        const frame = sample();
+        // 640 寬：160 寬時出口淡藍光圈斷成碎片、每塊都不到門檻（實機 Valhalla 巢穴勝利後繞好幾分鐘找不到出口）
+        const frame = sampleUIRaw();
         return frame ? approachExit(frame) : null;
       },
       stillFrame: sample,

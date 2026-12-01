@@ -119,8 +119,17 @@ export function fleeSwirl(f: Frame, near = 0.25): Dir[] | null {
  * MVP 勝利後走向淡藍出口（「返回地圖」），不走金色因果路線傳送門
  * （實機：走進「傳送門：Valhalla」→ Valkyrie 戰滿血被秒殺、整局結束）。
  */
+/**
+ * 出口 / 因果傳送門光的最少點數＝畫面面積比例（原本 160×73 取樣的 20 / 40 點）。
+ * 實機 Valhalla 巢穴：160 寬取樣時出口光圈斷成 5~7 點的碎片、認不出，勝利後繞好幾分鐘 → 改用 640 寬取樣，
+ * 640 寬時出口約 440 點、水面 / 面板碎片最多約 130 點 → 門檻要跟著面積放大
+ */
+const EXIT_MIN_AREA = 20 / (160 * 73);
+const KARMA_MIN_AREA = 40 / (160 * 73);
+
 export function approachExit(f: Frame): Dir[] | null {
-  const s = findPortalGlow(f, 20, isExitBlue);
+  const area = f.width * f.height;
+  const s = findPortalGlow(f, Math.round(EXIT_MIN_AREA * area), isExitBlue);
   if (!s) return null;
   // 因果路線傳送門（金色 Valhalla / 紅色 Niflheim）與出口相距約 5 單位（mvp_raid.gd offer_exits ±2.6 側移），
   // 一靠近就直接進入、沒有確認框（實機：走向出口途中擦過 → 進了 Valkyrie Reginleif 戰）。
@@ -128,7 +137,7 @@ export function approachExit(f: Frame): Dir[] | null {
   let vx = s.x / (Math.hypot(s.x, s.y) || 1);
   let vy = s.y / (Math.hypot(s.x, s.y) || 1);
   // 因果傳送門的地面光暈比出口大（ground_glow 2.8 vs 出口 1.3）→ 門檻較高，避免把技能特效當成它
-  const k = findPortalGlow(f, 40, isKarmaGlow);
+  const k = findPortalGlow(f, Math.round(KARMA_MIN_AREA * area), isKarmaGlow);
   if (k) {
     const d = Math.hypot(k.x, k.y) || 1e-3;
     const w = Math.min(2, 0.12 / d);
