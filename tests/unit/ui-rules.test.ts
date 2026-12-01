@@ -889,4 +889,19 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     // 不點底部武器面板（0.34~0.43 × 0.91~0.97）
     expect(a && a.y > 0.9 && a.x > 0.33 && a.x < 0.44).toBeFalsy();
   });
+
+  it('延伸到畫面最底部的特效色塊不是視窗：被動技能列的藍色圖示不當成焦點按鈕（實機 Valhalla MVP 戰）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('other', 0.3672, 0.3608, 0.7359, 0.9759, 0.37, 202),
+      R('other', 0.9187, 0.6014, 0.975, 0.6838, 0.34, 236),
+      R('other', 0.3484, 0.8866, 0.4297, 0.9107, 0.67, 214),
+      R('button', 0.4047, 0.9175, 0.4281, 0.9485, 0.78, 242),
+      R('button', 0.3484, 0.9347, 0.3969, 0.9656, 0.35, 242),
+    ];
+    // 被動技能列上一個藍框圖示（像焦點框）
+    const f = draw([200, 200, 205], [{ x0: 0.595, y0: 0.88, x1: 0.635, y1: 0.925, fill: [200, 200, 205], border: [60, 120, 240] }], 291);
+    const a = decideByLayout(f, regions);
+    expect(a && a.y > 0.86).toBeFalsy();
+  });
 });

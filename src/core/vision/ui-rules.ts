@@ -542,7 +542,9 @@ function focusedButton(f: Frame, regions: Region[]): { x: number; y: number } | 
       Math.abs(cx(r) - 0.5) < 0.06 &&
       rw(r) < 0.95 &&
       rw(r) * rh(r) >= 0.15 &&
-      (((r.kind === 'panel' || r.kind === 'card') && r.fill >= 0.5) || (r.kind === 'other' && r.fill >= 0.3 && rh(r) <= 0.9)),
+      // other 的底邊不能貼到畫面最底部：真的視窗底邊約 0.83~0.9；延伸到 0.95 以下的是特效色塊，
+      // 會把底部技能列包進來 → 藍色技能圖示被當成焦點按鈕（實機 Valhalla MVP 戰：點了被動技能列）
+      (((r.kind === 'panel' || r.kind === 'card') && r.fill >= 0.5) || (r.kind === 'other' && r.fill >= 0.3 && rh(r) <= 0.9 && r.y1 <= 0.95)),
   );
   return box ? focusedButtonIn(f, box, 0.25) : null;
 }
