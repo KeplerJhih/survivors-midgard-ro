@@ -2160,6 +2160,44 @@ describe('巢穴判斷：沒看到傳送也能認出', () => {
     run(8000);
     expect(store.v).toBe(true);
   });
+
+  it('打首領時死掉（血條和 HUD 一起消失、換成結算頁）→ 不算打倒 MVP（實機：被 Beelzebub 打倒，卻當成打倒、花約 100 萬 zeny 帶物品）', () => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let bar = 0;
+    let hud = true;
+    const store = { v: false };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return hud ? glyph() : null;
+        },
+        bossBar: () => (hud ? bar : 0),
+        approachExit: () => ['up'],
+        readHp: () => (hud ? { fill: 20, low: false } : null),
+        readMinimap: () => (hud ? { player: { x: 40, y: 40 }, boss: null } : null),
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(4000);
+    frozenClock = true;
+    run(4000);
+    bar = 0.003;
+    for (let i = 0; i < 24; i++) (bar -= 0.0001), run(500);
+    hud = false; // 死亡：結算頁蓋掉 HUD，血條跟著消失
+    run(10000);
+    expect(store.v).toBe(false);
+  });
 });
 
 describe('出巢穴回原地圖', () => {

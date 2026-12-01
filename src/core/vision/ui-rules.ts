@@ -451,7 +451,7 @@ function decideCore(
   const chest = mvpChest(regions, buttons);
   if (chest) return { kind: 'modal', ...chest };
   // 大區塊右下角獨自一排的按鈕（選地圖「選擇 ▶」：返回/狂熱太小切不出來，只剩它）
-  const corner = cornerButton(regions, buttons);
+  const corner = cornerButton(regions, buttons, isWide);
   if (corner) return tap('map-select', corner);
   // 選項格（初始技能等）：同一大區塊內 ≥2 個等大、無按鈕的面板 → 點「與眾不同」的那張（上次選擇有不同色帶），否則第一張
   const grid = optionGrid(f, regions, buttons);
@@ -742,10 +742,12 @@ function mvpChest(regions: Region[], buttons: Region[]): { x: number; y: number 
   return { x: cx(badge) + 0.113 * rw(box), y: Math.min(box.y1 - 0.01, cy(badge) + 0.151) };
 }
 
-function cornerButton(regions: Region[], buttons: Region[]): Region | null {
+function cornerButton(regions: Region[], buttons: Region[], isWide: (r: Region) => boolean): Region | null {
   const boxes = regions
     // 選地圖右側資訊面板圖示/文字多，填滿率可能剛好跌破 panel 門檻 0.45（實機 0.44）→ 放寬到 0.4
-    .filter((r) => (r.kind === 'panel' || r.kind === 'card' || r.fill >= 0.4) && rw(r) * rh(r) >= 0.15 && rw(r) < 0.8)
+    // 結算頁大面板（寬 ≥ 1.2H）不算：底排只切得出最右的「更換職業」時會被當成「選擇」點下去
+    // （實機 1568×713：面板只佔 0.68W、過了舊的「< 0.8W」門檻 → 差點進角色選擇頁換職業）
+    .filter((r) => (r.kind === 'panel' || r.kind === 'card' || r.fill >= 0.4) && rw(r) * rh(r) >= 0.15 && rw(r) < 0.8 && !isWide(r))
     .sort((a, b) => rw(b) * rh(b) - rw(a) * rh(a));
   for (const box of boxes) {
     const inBox = buttons.filter((b) => b.x0 >= box.x0 - 0.01 && b.x1 <= box.x1 + 0.01 && cy(b) > box.y0 && cy(b) <= box.y1 + 0.03);

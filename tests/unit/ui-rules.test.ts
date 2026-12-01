@@ -595,6 +595,20 @@ describe('decideByLayout（結構判斷）', () => {
     });
   });
 
+  it('結算頁底排只切得出最右的「更換職業」→ 不能當成選地圖右下角的「選擇」點它（實機 1568×713：差點換職業）', () => {
+    // 實機 Cursed Abbey 死亡結算（640×291 取樣）：面板 0.158~0.841 × 0.014~0.986，底排 [再玩一次][前往 Prontera][更換職業]
+    // 只切出更換職業 → 被「選地圖右下角獨自的按鈕」規則點下去，進角色選擇頁
+    const f = draw(GRASS, [{ x0: 0.158, y0: 0.014, x1: 0.841, y1: 0.986, fill: PANEL }], 291);
+    const regions = [
+      { kind: 'panel' as const, x0: 0.158, y0: 0.014, x1: 0.841, y1: 0.986, fill: 0.6, luma: 240 },
+      { kind: 'button' as const, x0: 0.361, y0: 0.605, x1: 0.412, y1: 0.632, fill: 0.9, luma: 235 },
+      { kind: 'button' as const, x0: 0.541, y0: 0.921, x1: 0.583, y1: 0.959, fill: 0.9, luma: 235 },
+    ];
+    const a = decideByLayout(f, regions);
+    expect(a?.kind).not.toBe('map-select');
+    if (a) expect(a.x).toBeLessThan(0.53);
+  });
+
   it('一般遊玩畫面（只有小 HUD 面板）不動作', () => {
     const f = draw(GRASS, [
       { x0: 0, y0: 0, x1: 0.22, y1: 0.14, fill: PANEL },

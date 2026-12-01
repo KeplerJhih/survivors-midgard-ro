@@ -958,7 +958,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // （實機 Niflheim 巢穴：勝利後 HP 10%，出口就在旁邊，卻一直撤退）
       const exitSeek = mvpFight && !vitals.boss && (!vitals.lowHp || frozen);
       // 首領血條消失 5 秒以上才算打倒（短暫讀不到血條不算；沒打倒的結算頁帶回要付 zeny）
-      if (mvpFight && !vitals.boss && t - lastBossAt > 5000) setWon(true);
+      // 而且 HUD（HP 條 / 小地圖）還在：打首領時死掉，結算頁會把 HUD 連同首領血條一起藏起來
+      // （實機：被 Beelzebub 打倒卻當成打倒 MVP，結算頁花約 100 萬 zeny 帶了 1 件）
+      const hudShown = !(deps.readHp || deps.readMinimap) || t - Math.max(hpSeenAt, mmSeenAt) < 1500;
+      if (mvpFight && !vitals.boss && t - lastBossAt > 5000 && hudShown) setWon(true);
       const busy = portal || vitals.lowHp || vitals.boss || frozen || exitSeek;
       const bossSeek = sense.bossSeek.get(t);
       state.mmAge = Math.round(t - mmSeenAt);
