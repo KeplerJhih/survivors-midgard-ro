@@ -89,6 +89,19 @@ export function decideByLayout(
   return { ...act, keep, keepTabs: keepTabs(regions, found) };
 }
 
+/** 大面板（面積 ≥ 15%）左緣外 3% 內，有一條直立選單列：一整塊窄高條（寬高比 ≤ 0.4），或 ≥ 4 個對齊的小圖示格直排 */
+function hubMenu(regions: Region[], aspect: number): boolean {
+  return regions.some((p) => {
+    if (rw(p) * rh(p) < 0.15) return false;
+    const beside = regions.filter(
+      (r) => r !== p && r.x1 <= p.x0 + 0.01 && p.x0 - r.x1 <= 0.03 && r.y0 >= p.y0 - 0.05 && r.y1 <= p.y1 + 0.05 && rw(r) <= 0.08,
+    );
+    if (beside.some((r) => rh(r) >= 0.3 && (rw(r) * aspect) / rh(r) <= 0.4)) return true;
+    const icons = beside.filter((r) => rh(r) >= 0.03 && rh(r) <= 0.15);
+    return icons.some((a) => icons.filter((b) => Math.abs(cx(b) - cx(a)) <= 0.015).length >= 4);
+  });
+}
+
 /** 置中小面板（面積 8~35%）內有 ≥ 12 個近正方形小格（倉庫物品）→ 回傳［取消］的位置（右下兩顆按鈕的左邊那顆） */
 function storagePicker(regions: Region[], aspect: number): { x: number; y: number } | null {
   const panel = regions.find(
@@ -231,6 +244,10 @@ function decideCore(
   const buttons = regions.filter((r) => r.kind === 'button');
   const panels = regions.filter((r) => r.kind === 'panel');
   const cards = regions.filter((r) => r.kind === 'card');
+
+  // ---- 城鎮主選單（角色選擇 / Prontera / 圖鑑…）：主面板左邊緊貼一條直立選單列 → 不點任何東西 ----
+  // 出現代表已離開對局，要選什麼由玩家決定。實機：角色選擇頁被當成選地圖點 OK → 換成當頁亮著的別的職業開新局
+  if (hubMenu(regions, aspect)) return { kind: 'hub', x: 0.5, y: 0.5 };
 
   // ---- 倉庫已滿：結算頁帶物品時跳出「選擇要替換掉的倉庫物品」（置中小面板裡一大格倉庫物品＋右下［取消］［確認存入］）----
   // 不替換倉庫裡的東西 → 點取消，之後不再帶（實機：倉庫 80/80，外掛停在這個視窗不動）

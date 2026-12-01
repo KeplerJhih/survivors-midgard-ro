@@ -557,6 +557,44 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a?.kind).not.toBe('level-up');
   });
 
+  describe('城鎮主選單（角色選擇等）：主面板左邊緊貼一條直立的選單列 → 不點任何東西', () => {
+    // 實機 1568×713「角色選擇」：主面板 0.273~0.727 × 0.217~0.836、左側選單列（角色/Prontera/圖鑑/個人資料/裝備/好友）
+    // 0.213~0.265 × 0.26~0.80、三張角色卡、右下 [OK][取消]。原本被當成選地圖點 OK → 換成當頁亮著的別的職業開新局
+    const SIDE = { x0: 0.213, y0: 0.26, x1: 0.265, y1: 0.8, fill: PANEL };
+    const MAIN = { x0: 0.273, y0: 0.217, x1: 0.727, y1: 0.836, fill: PANEL };
+    const OK = { x0: 0.655, y0: 0.795, x1: 0.69, y1: 0.83, fill: BTN };
+    const CANCEL = { x0: 0.69, y0: 0.795, x1: 0.727, y1: 0.83, fill: BTN };
+    it('整條選單列切成一塊', () => {
+      const f = draw(GRASS, [
+        SIDE,
+        MAIN,
+        { x0: 0.32, y0: 0.29, x1: 0.423, y1: 0.53, fill: PANEL },
+        { x0: 0.448, y0: 0.29, x1: 0.551, y1: 0.53, fill: PANEL },
+        { x0: 0.577, y0: 0.29, x1: 0.68, y1: 0.53, fill: PANEL },
+        OK,
+        CANCEL,
+      ]);
+      expect(decide(f)?.kind).toBe('hub');
+    });
+    it('選單列切成一格一格的圖示', () => {
+      const f = draw(GRASS, [
+        MAIN,
+        ...[0, 1, 2, 3, 4, 5].map((i) => ({ x0: 0.218, y0: 0.27 + i * 0.09, x1: 0.26, y1: 0.34 + i * 0.09, fill: PANEL })),
+        OK,
+        CANCEL,
+      ]);
+      expect(decide(f)?.kind).toBe('hub');
+    });
+    it('選地圖（左地圖、右資訊面板，中間沒有窄直條）不是主選單', () => {
+      const f = draw(GRASS, [
+        { x0: 0.07, y0: 0.07, x1: 0.58, y1: 0.95, fill: [170, 150, 100] },
+        { x0: 0.59, y0: 0.07, x1: 0.93, y1: 0.95, fill: PANEL },
+        { x0: 0.83, y0: 0.88, x1: 0.92, y1: 0.94, fill: BTN },
+      ]);
+      expect(decide(f)?.kind).not.toBe('hub');
+    });
+  });
+
   it('一般遊玩畫面（只有小 HUD 面板）不動作', () => {
     const f = draw(GRASS, [
       { x0: 0, y0: 0, x1: 0.22, y1: 0.14, fill: PANEL },

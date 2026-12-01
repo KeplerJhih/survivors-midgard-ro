@@ -725,7 +725,12 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         if (keepFew) keepFewWaits++;
         keepMaxLen = Math.max(keepMaxLen, keepLen);
       }
-      if (act && pointer && !keepUnsettled) {
+      // 城鎮主選單（角色選擇等）：已離開對局，選什麼由玩家決定 → 不點、不按 Enter（停在這裡等玩家）
+      if (act?.kind === 'hub' && state.lastScreen !== 'hub') {
+        state.lastScreen = 'hub';
+        log?.warn('screen: 城鎮主選單（角色選擇等），不操作，等玩家處理');
+      }
+      if (act && act.kind !== 'hub' && pointer && !keepUnsettled) {
         state.screenTaps++;
         // 點過勝利選擇 / 結算 / 初始技能＝已離開巢穴，不再找出口（寶箱等 modal 不算：勝利後巢穴內也會跳）
         // 時間還停著＝還在巢穴裡：勝利後巢穴內也會跳對話框（實機：點掉後當成「入口開著」去追任何亮光 →

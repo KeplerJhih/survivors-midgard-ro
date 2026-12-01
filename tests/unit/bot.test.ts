@@ -320,6 +320,28 @@ describe('視窗辨識失敗的備援（與畫面大小無關）', () => {
     expect(bot.state.activity).not.toBe('screen');
   });
 
+  it('城鎮主選單（角色選擇）：不點也不按 Enter（實機：點了 OK 換成別的職業開新局）', () => {
+    let t = 0;
+    const taps: [number, number][] = [];
+    const keys: string[] = [];
+    const target = new EventTarget();
+    target.addEventListener('keydown', (e) => keys.push((e as KeyboardEvent).code));
+    const keyboard = createKeyboard(target, { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        readHp: () => null,
+        detectScreen: () => ({ kind: 'hub', x: 0.5, y: 0.5 }),
+        pointer: { tap: async (x, y) => void taps.push([x, y]) },
+      },
+    );
+    for (; t < 60000; t += 250) bot.tick();
+    expect(taps).toEqual([]);
+    expect(keys).not.toContain('Enter');
+  });
+
   it('HP 讀數失效但小地圖還在（對局中）→ 照常點視窗', () => {
     let t = 0;
     const taps: [number, number][] = [];
