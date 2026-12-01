@@ -224,7 +224,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   /** 目前分頁（以按下的分頁 x 位置識別）、這頁點了幾格、試過切到哪些分頁 */
   let keepPageTaps = 0;
   let keepWaits = 0;
-  let keepMaxLen = 0;
+  /** 各排物品格看過的最多格數（以排的高度分；兩排輪流被切出來時，換排不算「格數變少」） */
+  const keepMaxByRow = new Map<number, number>();
   let keepShortWaits = 0;
   let keepFewWaits = 0;
   const keepTappedX: number[] = [];
@@ -358,7 +359,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           lairDialog = false;
           keepTaken = 0;
           keepPageTaps = 0;
-          keepMaxLen = 0;
+          keepMaxByRow.clear();
           keepShortWaits = 0;
           keepWaits = 0;
           resultFirstAt = null;
@@ -733,7 +734,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         if (resultFirstAt === null || t - resultSeenAt > 10000) {
           // 新的結算頁：上一次的格數統計作廢（實機：殘留的最大格數讓這次一直判成「格數變少」，等了 1 分多鐘才點）
           resultFirstAt = t;
-          keepMaxLen = 0;
+          keepMaxByRow.clear();
           keepWaits = 0;
           keepShortWaits = 0;
           keepFewWaits = 0;
@@ -742,6 +743,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       }
       const keepPending = act?.kind === 'result' && wonMvpThisRun && keepTaken < KEEP_FREE;
       const keepEarly = keepPending && resultFirstAt !== null && t - resultFirstAt < RESULT_SETTLE_MS;
+      // 實機 Bio Laboratory：紫色兩排，第一張切出下排 17 格、之後切出上排 7 格 → 被當成「格數變少」等了約 52 秒
+      const keepRow = act?.kind === 'result' && act.keep?.length ? Math.round(act.keep[0]!.y * 50) : -1;
+      const keepMaxLen = keepMaxByRow.get(keepRow) ?? 0;
       const keepGrew = keepPending && keepLen > keepMaxLen;
       const keepShort = keepPending && keepLen < keepMaxLen;
       // ④ 切出的格數少於還要帶的件數 → 多半是切割不完整，等一下（真的只有 1~2 件時最多等 6 次）
@@ -751,7 +755,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         if (keepGrew) keepWaits++;
         if (keepShort) keepShortWaits++;
         if (keepFew) keepFewWaits++;
-        keepMaxLen = Math.max(keepMaxLen, keepLen);
+        keepMaxByRow.set(keepRow, Math.max(keepMaxLen, keepLen));
       }
       if (act && act.kind !== 'hub' && pointer && !keepUnsettled) {
         state.screenTaps++;

@@ -1558,6 +1558,37 @@ describe('帶回物品：切分頁沒成功', () => {
   });
 });
 
+describe('帶回物品：兩排物品格輪流被切出來', () => {
+  it('這次切出另一排、格數比上一排少 → 不是「格數變少」，不等，接著帶', () => {
+    // 實機 Bio Laboratory：紫色 48 件兩排，第一張切出下排 17 格（帶了 1 件），之後切出上排 7 格
+    // → 被當成切割不完整，等了約 52 秒（20 次）才繼續帶
+    let t = 0;
+    let n = 0;
+    const taps: { t: number; x: number; y: number }[] = [];
+    const store = { v: true };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const lower = Array.from({ length: 17 }, (_, i) => ({ x: 0.18 + i * 0.04, y: 0.847 }));
+    const upper = Array.from({ length: 7 }, (_, i) => ({ x: 0.225 + i * 0.05, y: 0.72 }));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => {
+          n++;
+          return { kind: 'result', x: 0.512, y: 0.942, keep: taps.length ? upper : lower, keepTabs: [] };
+        },
+        pointer: { tap: async (x, y) => void taps.push({ t, x, y }) },
+      },
+    );
+    for (; t < 60000; t += 250) bot.tick();
+    const keeps = taps.filter((p) => p.y < 0.9);
+    expect(keeps.length).toBeGreaterThanOrEqual(3);
+    expect(keeps[2]!.t - keeps[0]!.t).toBeLessThan(20000);
+  });
+});
+
 describe('帶回物品：結算頁進場動畫', () => {
   it('格數還在變（先只切出 1 格）→ 等格數穩定才點，不點動畫中的那一格', () => {
     let t = 0;
