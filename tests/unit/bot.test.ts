@@ -1612,6 +1612,31 @@ describe('打倒過 MVP 的標記：新一局開頭重設', () => {
   });
 });
 
+describe('打倒過 MVP 的標記：巢穴裡誤判成初始技能', () => {
+  it('1 分鐘內才看過首領血條（巢穴戰中）時認出初始技能 → 不重設（新局開頭不會有首領）', () => {
+    let t = 0;
+    let bar = 0.003;
+    let screen: 'skill' | null = null;
+    const store = { v: true };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        bossBar: () => bar,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => (screen === 'skill' ? { kind: 'start-skill', x: 0.24, y: 0.89 } : null),
+        pointer: { tap: async () => void (screen = null) },
+      },
+    );
+    for (; t < 4000; t += 250) bot.tick();
+    screen = 'skill';
+    for (; t < 8000; t += 250) bot.tick();
+    expect(store.v).toBe(true);
+  });
+});
+
 describe('帶回物品：結算頁進場動畫', () => {
   it('格數還在變（先只切出 1 格）→ 等格數穩定才點，不點動畫中的那一格', () => {
     let t = 0;

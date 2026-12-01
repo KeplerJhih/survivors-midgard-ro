@@ -768,6 +768,9 @@ function optionGrid(f: Frame, regions: Region[], buttons: Region[]): Region | nu
         // 選項卡是直立 / 近方形的卡片（實機初始技能卡寬高比約 1.1）；任務完成視窗的獎勵是扁長橫列（約 11）
         // （實機 Bio Laboratory：兩條獎勵列被當成兩張卡，一直點獎勵列，靠 Enter 才關掉）
         (rw(r) * f.width) / (rh(r) * f.height) <= 3 &&
+        // 選項卡在畫面中段（實機初始技能卡上緣約 0.3）；底部 HUD 帶（搖桿 / 技能列一帶）的亮塊不是
+        // （實機 Rachel Sanctuary 巢穴：點了 → 當成新局，「打倒過 MVP」被重設）
+        r.y0 < 0.75 &&
         !buttons.some((b) => inside(b, r, 0.005)),
     );
     const ref = opts[0];

@@ -1040,4 +1040,15 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
     expect(a?.kind).not.toBe('hub');
   });
+
+  it('畫面底部 HUD 帶的兩塊等大亮面板不是初始技能卡（實機 Rachel Sanctuary 巢穴：點了 → 「打倒過 MVP」被當新局重設）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('other', 0.0375, 0.811, 0.9922, 0.9863, 0.13, 231),
+      R('panel', 0.1641, 0.811, 0.3172, 0.9759, 0.62, 219),
+      R('panel', 0.7375, 0.811, 0.8766, 0.9759, 0.68, 213),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a?.kind).not.toBe('start-skill');
+  });
 });
