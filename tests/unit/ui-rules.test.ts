@@ -977,4 +977,15 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
     expect(a && a.y > 0.86).toBeFalsy();
   });
+
+  it('低填滿色塊中段的兩塊亮地磚不是對話框按鈕：視窗按鈕在底部（實機 Rachel Sanctuary MVP 巢穴，點了地板 4 次）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('other', 0.3406, 0.323, 0.5875, 0.9244, 0.26, 220),
+      R('button', 0.3219, 0.6529, 0.3688, 0.7079, 0.42, 246),
+      R('button', 0.4125, 0.6529, 0.4578, 0.7079, 0.46, 246),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a?.kind).not.toBe('dialog');
+  });
 });
