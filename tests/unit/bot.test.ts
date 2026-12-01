@@ -1868,6 +1868,38 @@ describe('結算頁帶物品後焦點移走、被誤判成別的畫面', () => {
     expect(taps.at(-1)).toBe('0.43');
   });
 
+  it('帶完 1 件後仍認得出結算頁、但切不出物品格 → 照帶物品前的格子位置繼續帶滿 3 件（實機：紫色 48 件 2 排，帶 1 件後卡住）', () => {
+    let t = 0;
+    let stage: 'result' | 'after' | 'done' = 'result';
+    const taps: string[] = [];
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const tiles = [0.19, 0.22, 0.26, 0.3, 0.38].map((x) => ({ x, y: 0.85 }));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => true, set: () => {} },
+        detectScreen: () =>
+          stage === 'result'
+            ? { kind: 'result', x: 0.43, y: 0.94, keep: tiles }
+            : stage === 'after'
+              ? { kind: 'result', x: 0.43, y: 0.94 }
+              : null,
+        pointer: {
+          tap: async (x) => {
+            taps.push(`${x}`);
+            if (x === 0.19 && stage === 'result') stage = 'after';
+            else if (x === 0.43) stage = 'done';
+          },
+        },
+      },
+    );
+    for (; t < 60000; t += 250) bot.tick();
+    expect(taps.filter((x) => ['0.19', '0.22', '0.26'].includes(x))).toEqual(['0.19', '0.22', '0.26']);
+    expect(taps.at(-1)).toBe('0.43');
+  });
+
   it('之後跳「不存放就離開？」→ 點仍要離開（退回去會點到已存入的格子＝取消存入）', () => {
     let t = 0;
     let stage: 'result' | 'after' | 'confirm' | 'done' = 'result';

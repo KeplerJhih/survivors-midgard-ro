@@ -698,7 +698,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 結算頁帶物品途中：點了物品格後遊戲把焦點移到那格，「選擇目的地」的焦點藍框消失、底排又切不出來
       // → 結算頁被誤判成別的畫面（實機：判成選地圖、點了「前往 Prontera」進城鎮）。
       // 帶物品後 8 秒內看到的畫面（確認框、倉庫已滿除外）都當成同一個結算頁，按鈕沿用帶物品前認出的位置
-      if (seen && keepingResult && t - keepingResult.at < 8000 && seen.kind !== 'result' && seen.kind !== 'dialog' && seen.kind !== 'storage-full')
+      // 仍認成結算頁、但切不出物品格（舊顏色規則認出的結算頁不帶格子；實機紫色 48 件 2 排，帶 1 件後一直這樣、卡住）也沿用
+      const resultNoTiles = seen?.kind === 'result' && !seen.keep?.length;
+      if (seen && keepingResult && t - keepingResult.at < 8000 && (seen.kind !== 'result' || resultNoTiles) && seen.kind !== 'dialog' && seen.kind !== 'storage-full')
       {
         // 物品格沿用帶物品前切出的位置：版面不會變，只是焦點移到點過的那格（實機 Maya 死亡結算頁：
         // 原本在這裡直接放棄，免費 3 件只帶了 1 件）。點過的格子靠位置排除，不會再點（再點＝取消存入）
