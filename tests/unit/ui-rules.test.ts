@@ -1027,4 +1027,17 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
     expect(a?.kind).not.toBe('dialog');
   });
+
+  it('貼著畫面頂端的大面板＋左側一排亮塊不是城鎮主選單（實機 Rachel Sanctuary 巢穴：認成主選單 79 次、外掛整個停住）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('panel', 0.2938, 0, 0.7359, 0.4021, 0.62, 216),
+      R('other', 0.2813, 0.1271, 0.3031, 0.1718, 0.59, 230),
+      R('other', 0.275, 0.1787, 0.2984, 0.2818, 0.56, 237),
+      R('other', 0.2687, 0.2921, 0.2891, 0.3402, 0.69, 237),
+      R('other', 0.2641, 0.3505, 0.2828, 0.3883, 0.61, 237),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a?.kind).not.toBe('hub');
+  });
 });

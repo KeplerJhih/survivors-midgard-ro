@@ -101,6 +101,8 @@ export function decideByLayout(
 function hubMenu(regions: Region[], aspect: number): boolean {
   return regions.some((p) => {
     if (rw(p) * rh(p) < 0.15) return false;
+    // 主選單面板在畫面中間；上緣貼著畫面頂端的是場景（實機 Rachel Sanctuary 巢穴亮地板：認成主選單、外掛整個停住）
+    if (p.y0 < 0.005) return false;
     const beside = regions.filter(
       (r) => r !== p && r.x1 <= p.x0 + 0.01 && p.x0 - r.x1 <= 0.03 && r.y0 >= p.y0 - 0.05 && r.y1 <= p.y1 + 0.05 && rw(r) <= 0.08,
     );
@@ -820,7 +822,8 @@ function cornerButton(regions: Region[], buttons: Region[], isWide: (r: Region) 
     // 選地圖右側資訊面板圖示/文字多，填滿率可能剛好跌破 panel 門檻 0.45（實機 0.44）→ 放寬到 0.4
     // 結算頁大面板（寬 ≥ 1.2H）不算：底排只切得出最右的「更換職業」時會被當成「選擇」點下去
     // （實機 1568×713：面板只佔 0.68W、過了舊的「< 0.8W」門檻 → 差點進角色選擇頁換職業）
-    .filter((r) => (r.kind === 'panel' || r.kind === 'card' || r.fill >= 0.4) && rw(r) * rh(r) >= 0.15 && rw(r) < 0.8 && !isWide(r))
+    // 上緣貼著畫面頂端的是場景（實機 Rachel Sanctuary 巢穴亮地板）；選地圖右側面板上緣約 0.06~0.2
+    .filter((r) => (r.kind === 'panel' || r.kind === 'card' || r.fill >= 0.4) && r.y0 >= 0.005 && rw(r) * rh(r) >= 0.15 && rw(r) < 0.8 && !isWide(r))
     .sort((a, b) => rw(b) * rh(b) - rw(a) * rh(a));
   for (const box of boxes) {
     // 至少 0.03 寬（「選擇 ▶」約 0.09）：地板被切成大面板時，右下角的武器面板「切換」小圖示（0.023）會被當成它
