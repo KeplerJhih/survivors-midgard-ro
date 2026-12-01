@@ -86,7 +86,13 @@ export function decideByLayout(
     .filter((r) => r.x0 <= found[0]!.x && r.x1 >= found[0]!.x && r.y0 <= found[0]!.y && r.y1 >= found[0]!.y && rw(r) * rh(r) >= 0.2)
     .sort((a, b) => rw(b) * rh(b) - rw(a) * rh(a))[0];
   const keep = extendKeepLeft(f, found, box ? box.x0 : 0.03);
-  return { ...act, keep, keepTabs: keepTabs(regions, found) };
+  // 分頁鈕邊框淡，預設門檻常切不出來（實機：只切出上方「本局卡片」列）→ 找不到按下的分頁就用較細的門檻再切
+  let tabs = keepTabs(regions, found);
+  if (!tabs.some((t) => t.pressed)) {
+    const fineTabs = keepTabs(parseLayout(f, { edge: 12 }), found);
+    if (fineTabs.some((t) => t.pressed)) tabs = fineTabs;
+  }
+  return { ...act, keep, keepTabs: tabs };
 }
 
 /** 大面板（面積 ≥ 15%）左緣外 3% 內，有一條直立選單列：一整塊窄高條（寬高比 ≤ 0.4），或 ≥ 4 個對齊的小圖示格直排 */
@@ -170,12 +176,18 @@ function extendKeepLeft(f: Frame, keep: { x: number; y: number; w?: number }[], 
  */
 export function keepTabs(regions: Region[], keep: { x: number; y: number }[]): { x: number; y: number; pressed: boolean }[] {
   const rowY = keep[0]!.y;
+  // 分頁鈕邊框淡，常只切出上半截、被歸為 other（實機：紫色分頁 0.478~0.522 × 0.753~0.77）→ 小塊的 other 也收
   const tabs = regions
-    .filter((r) => r.kind === 'button' && cy(r) < rowY - 0.05 && cy(r) > rowY - 0.2)
+    .filter(
+      (r) =>
+        (r.kind === 'button' || (r.kind === 'other' && rw(r) >= 0.025 && rw(r) <= 0.1 && rh(r) <= 0.06)) &&
+        cy(r) < rowY - 0.05 &&
+        cy(r) > rowY - 0.2,
+    )
     .sort((a, b) => a.x0 - b.x0);
   if (!tabs.length) return [];
-  // 只取同一排（中心高度相近）的
-  const y0 = cy(tabs[0]!);
+  // 只取最靠近物品格的那一排（中心高度相近）：上面還有「本局卡片」列，實機取到它 → 找不到按下的分頁、紫色沒帶
+  const y0 = Math.max(...tabs.map(cy));
   const row = tabs.filter((t) => Math.abs(cy(t) - y0) <= 0.02);
   const minL = Math.min(...row.map((t) => t.luma));
   const maxL = Math.max(...row.map((t) => t.luma));
