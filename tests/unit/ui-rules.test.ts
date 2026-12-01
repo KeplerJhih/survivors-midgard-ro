@@ -855,4 +855,24 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     ];
     expect(decideByLayout(draw(GRASS, []), regions)?.kind).not.toBe('dialog');
   });
+
+  it('任務完成視窗的兩條獎勵橫列不是初始技能卡（實機 Bio Laboratory：一直點獎勵列，靠 Enter 才關）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('panel', 0.0078, 0.0344, 0.1797, 0.1718, 0.6, 185),
+      R('other', 0.3734, 0.0344, 0.4094, 0.0859, 0.78, 195),
+      R('other', 0.8953, 0.0447, 0.9922, 0.3402, 0.29, 186),
+      R('other', 0.375, 0.0893, 0.4094, 0.1409, 0.76, 197),
+      R('other', 0.475, 0.0997, 0.5172, 0.1615, 0.6, 200),
+      R('panel', 0.2562, 0.1684, 0.7438, 0.8316, 0.59, 240),
+      R('panel', 0.2625, 0.5361, 0.7375, 0.6323, 0.88, 253),
+      R('other', 0.9047, 0.5773, 0.9922, 0.6838, 0.27, 181),
+      R('panel', 0.2625, 0.6632, 0.7375, 0.7595, 0.73, 253),
+      R('button', 0.3484, 0.9141, 0.4281, 0.9656, 0.3, 184),
+      R('other', 0.4047, 0.9141, 0.4297, 0.9588, 0.6, 186),
+    ];
+    // 背景沒被壓暗（實機：遮罩淡，壓暗對話框規則不成立，才落到選項格規則）
+    const f = draw([200, 200, 205], [], 291);
+    expect(decideByLayout(f, regions)?.kind).not.toBe('start-skill');
+  });
 });

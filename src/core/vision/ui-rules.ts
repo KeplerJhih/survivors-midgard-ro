@@ -722,6 +722,9 @@ function optionGrid(f: Frame, regions: Region[], buttons: Region[]): Region | nu
         r.kind === 'panel' &&
         inside(r, box, 0.01) &&
         rw(r) * rh(r) >= 0.015 &&
+        // 選項卡是直立 / 近方形的卡片（實機初始技能卡寬高比約 1.1）；任務完成視窗的獎勵是扁長橫列（約 11）
+        // （實機 Bio Laboratory：兩條獎勵列被當成兩張卡，一直點獎勵列，靠 Enter 才關掉）
+        (rw(r) * f.width) / (rh(r) * f.height) <= 3 &&
         !buttons.some((b) => inside(b, r, 0.005)),
     );
     const ref = opts[0];
