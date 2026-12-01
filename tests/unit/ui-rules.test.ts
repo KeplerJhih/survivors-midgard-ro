@@ -290,6 +290,21 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a.x).toBeLessThan(0.46);
   });
 
+  it('3 顆結算頁焦點跑到寬的「前往 Prontera · 可以轉生了！」→ 點它左邊的再玩一次，不點它（實機：點了 3 次進城鎮）', () => {
+    // 實機 1568×713（640 取樣）：再玩一次 0.38~0.422、前往 Prontera 0.433~0.567（焦點），面板 0.15~0.85
+    const FOCUS: RGB = [77, 107, 199];
+    const f = draw(GRASS, [
+      { x0: 0.15, y0: 0.014, x1: 0.85, y1: 0.986, fill: PANEL },
+      { x0: 0.38, y0: 0.921, x1: 0.422, y1: 0.959, fill: BTN },
+      { x0: 0.429, y0: 0.912, x1: 0.571, y1: 0.968, fill: FOCUS, border: FOCUS },
+      { x0: 0.433, y0: 0.921, x1: 0.567, y1: 0.959, fill: BTN, border: BTN },
+    ], 291);
+    const a = decideByLayout(f, parseLayout(f))!;
+    expect(a.kind).toBe('result');
+    expect(a.x).toBeGreaterThan(0.38);
+    expect(a.x).toBeLessThan(0.422);
+  });
+
   it('任務 NPC 視窗內容多（填滿率低、切成 other）→ 點右下有焦點藍框的「我來幫忙！」（實機 Sir Aldo）', () => {
     const DARK: RGB = [70, 60, 50];
     const FOCUS: RGB = [77, 107, 199];

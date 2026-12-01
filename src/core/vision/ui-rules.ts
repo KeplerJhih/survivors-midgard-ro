@@ -366,7 +366,8 @@ function decideCore(
     // 圓角記號掃描在這裡不可靠：面板側邊落在掃描範圍內被當成記號；排除側邊後 4 個記號又會被解讀成
     // 「3 顆、第一顆是再玩一次」而點到選擇目的地（實機：結算頁被當成一般視窗、物品沒帶完就離開）
     const low = buttons.filter((b) => cy(b) >= 0.85 && b.x0 >= resultBox.x0 && b.x1 <= resultBox.x1);
-    if (low.length === 1 && rw(low[0]!) >= 0.07 && hasFocusFrame(f, low[0]!))
+    // 「選擇目的地」在中線左側；中線上的寬焦點鈕是「前往城鎮」，交給下面的焦點規則
+    if (low.length === 1 && rw(low[0]!) >= 0.07 && cx(low[0]!) < cx(resultBox) - 0.03 && hasFocusFrame(f, low[0]!))
       return { kind: 'result', x: low[0]!.x1 + 0.034, y: cy(low[0]!) };
     // 沒有「已解鎖」字樣的「選擇目的地」很窄（實機 Niflheim 0.386~0.436），常被切成 other、寬度也不到上面的門檻
     // → 底排唯一有焦點藍框的小塊（按鈕或 other）也算，同樣點它右邊的再玩一次
@@ -377,6 +378,14 @@ function decideCore(
     );
     if (focused.length === 1) {
       const fb = focused[0]!;
+      // 焦點跑到中線右側的寬按鈕＝「前往城鎮（· 可以轉生了！）」（點過按鈕後焦點會移動）→ 再玩一次就是它左邊緊鄰的那顆
+      // （3 顆、4 顆版面都一樣）。實機：焦點移到前往 Prontera，照「焦點鈕本身」點了 3 次 → 進城鎮
+      if (cx(fb) > cx(resultBox) - 0.03 && rw(fb) >= 0.07) {
+        const left = buttons
+          .filter((b) => b.x1 <= fb.x0 + 0.005 && fb.x0 - b.x1 < 0.03 && Math.abs(cy(b) - cy(fb)) < 0.03)
+          .sort((a, b) => b.x1 - a.x1)[0];
+        return left ? { kind: 'result', x: cx(left), y: cy(left) } : { kind: 'result', x: fb.x0 - 0.034, y: cy(fb) };
+      }
       // 沒解鎖新地圖時只有 3 顆［再玩一次］［前往城鎮］［更換職業］，焦點在再玩一次本身 → 直接點它
       // （實機：照「右邊一顆」點到前往 Prontera 回城）。整排置中：焦點鈕離面板中心 4 顆時約 0.089、3 顆時約 0.065
       if (cx(resultBox) - cx(fb) < 0.077) return { kind: 'result', x: cx(fb), y: cy(fb) };
