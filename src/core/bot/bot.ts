@@ -291,6 +291,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let portalHome: { x: number; y: number } | null = null;
   let wasFrozen = false;
   let lastWindowAt = -Infinity;
+  let prevRawKind: string | null = null;
   /** 巢穴內（時間停著）點過對話框：時鐘恢復走動＝回到地圖 → 不必再找出口 */
   let lairDialog = false;
   let altarGoal: { id: string; x: number; y: number; since: number } | null = null;
@@ -682,7 +683,12 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       sense.frozen.get(t);
       const gameRunning = clock.ticking && t - clock.changedAt < GAME_RUNNING_MS;
       const rawSeen = deps.gameSync?.busy ? null : sense.screen.get(t);
-      if (rawSeen) lastWindowAt = t;
+      // 「看過視窗」要連續兩次取樣都是同一種：真的視窗會讓遊戲停住、一直在；亮地板的誤判只閃一張
+      // （實機 Rachel Sanctuary：每幾秒閃一次誤判 → 巢穴戰一直判定不起來 → 打倒 MVP 沒記下、結算頁不帶免費 3 件）
+      if (sense.screen.fresh) {
+        if (rawSeen && rawSeen.kind === prevRawKind) lastWindowAt = t;
+        prevRawKind = rawSeen?.kind ?? null;
+      }
       // 城鎮主選單（角色選擇等）：已離開對局，選什麼由玩家決定 → 什麼都不送（不點、不按 Enter、連方向鍵都不按）。
       // 角色選擇頁的左右鍵會換選中的角色（實機：外掛啟動時按了 right，Ninja 變成亮著 Thief）。
       // 時鐘在走＝對局中，不會是主選單（避免誤判讓角色停下）

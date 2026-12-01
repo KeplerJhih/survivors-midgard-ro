@@ -2241,6 +2241,58 @@ describe('進巢穴的載入畫面', () => {
   });
 });
 
+describe('巢穴判斷：亮地板偶發的單張誤判視窗', () => {
+  it('每 3 秒短暫誤認一次視窗（沒點）→ 不影響巢穴判定，打完照樣記下打倒過 MVP', () => {
+    // 實機 Rachel Sanctuary：亮地板每幾秒被誤認一次（城鎮選單 / 對話框，只出現一張、沒點），
+    // 「最近 5 秒內看過視窗」一直成立 → 巢穴戰判定不起來 → 打倒 Gloom Under Night 卻沒記成打倒過 MVP
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let loading = false;
+    let bar = 0;
+    let p = { x: 40, y: 40 };
+    const store = { v: false };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    let calls = 0;
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (loading) return null;
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        bossBar: () => bar,
+        approachExit: () => ['up'],
+        readMinimap: () => (loading ? null : { player: { ...p }, boss: null }),
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        // 每 6 次取樣（約 3 秒）冒出一張誤判，下一張就消失
+        detectScreen: () => (++calls % 6 === 0 ? { kind: 'hub', x: 0.5, y: 0.5 } : null),
+        pointer: { tap: async () => {} },
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(4000);
+    frozenClock = true;
+    run(4000);
+    loading = true;
+    run(3000);
+    p = { x: 10, y: 70 };
+    loading = false;
+    run(2000);
+    bar = 0.003;
+    for (let i = 0; i < 20; i++) (bar -= 0.0001), run(500);
+    bar = 0;
+    run(8000);
+    expect(store.v).toBe(true);
+  });
+});
+
 describe('巢穴判斷：沒看到傳送也能認出', () => {
   it('時鐘停住＋首領血條連續 8 秒以上 → 巢穴戰，打完記下打倒過 MVP', () => {
     let t = 0;
