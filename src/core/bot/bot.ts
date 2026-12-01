@@ -667,6 +667,19 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       const gameRunning = clock.ticking && t - clock.changedAt < GAME_RUNNING_MS;
       const rawSeen = deps.gameSync?.busy ? null : sense.screen.get(t);
       if (rawSeen) lastWindowAt = t;
+      // 城鎮主選單（角色選擇等）：已離開對局，選什麼由玩家決定 → 什麼都不送（不點、不按 Enter、連方向鍵都不按）。
+      // 角色選擇頁的左右鍵會換選中的角色（實機：外掛啟動時按了 right，Ninja 變成亮著 Thief）。
+      // 時鐘在走＝對局中，不會是主選單（避免誤判讓角色停下）
+      if (rawSeen?.kind === 'hub' && !gameRunning) {
+        if (state.lastScreen !== 'hub') {
+          state.lastScreen = 'hub';
+          log?.warn('screen: 城鎮主選單（角色選擇等），不操作，等玩家處理');
+        }
+        for (const d of DIRS) keyboard.up(d);
+        state.dirs = [];
+        state.activity = 'screen';
+        return;
+      }
       // 城鎮：沒有 HP 條、時鐘也不走 → 明亮石板地會被當成結算頁 / 視窗，點到扭蛋機、NPC（實機 Prontera）
       // 從開外掛起算：視窗蓋住 HUD 時才開外掛（實機：勝利選擇「以無盡模式繼續」畫面）也要能點；
       // HP 讀數會整段失效（實機 Valhalla：左側 MVP 面板出現後一直 -1）→ 小地圖看得到也算在對局（城鎮沒有小地圖）
@@ -724,11 +737,6 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         if (keepShort) keepShortWaits++;
         if (keepFew) keepFewWaits++;
         keepMaxLen = Math.max(keepMaxLen, keepLen);
-      }
-      // 城鎮主選單（角色選擇等）：已離開對局，選什麼由玩家決定 → 不點、不按 Enter（停在這裡等玩家）
-      if (act?.kind === 'hub' && state.lastScreen !== 'hub') {
-        state.lastScreen = 'hub';
-        log?.warn('screen: 城鎮主選單（角色選擇等），不操作，等玩家處理');
       }
       if (act && act.kind !== 'hub' && pointer && !keepUnsettled) {
         state.screenTaps++;

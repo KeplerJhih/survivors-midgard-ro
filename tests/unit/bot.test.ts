@@ -339,7 +339,8 @@ describe('視窗辨識失敗的備援（與畫面大小無關）', () => {
     );
     for (; t < 60000; t += 250) bot.tick();
     expect(taps).toEqual([]);
-    expect(keys).not.toContain('Enter');
+    // 方向鍵也不能按：角色選擇頁的左右鍵會換選中的角色（實機：外掛一啟動就按了 right，Ninja 變成亮著 Thief）
+    expect(keys).toEqual([]);
   });
 
   it('HP 讀數失效但小地圖還在（對局中）→ 照常點視窗', () => {
