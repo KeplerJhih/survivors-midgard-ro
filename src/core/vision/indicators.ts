@@ -165,10 +165,13 @@ export function findIndicators(f: Frame): Indicator[] {
 }
 
 /**
- * 圓盤畫在黑色虛空上（實機 Cursed Abbey）：外環有缺口（箭頭那段、偏暗像素），圓盤內的暗色與背景連成一大塊，
+ * 圓盤畫在黑色虛空上（實機 Cursed Abbey）或亮地板上的頭像圓盤（實機 Turtle Island）：外環有缺口（箭頭那段、偏暗像素），圓盤內的暗色與背景連成一大塊，
  * 上面的「深色圓塊」判斷整個排除 → 改從圓盤正下方的白色距離數字往上找一圈外環。
  * 只收外環外側是暗背景的（亮背景上的圓盤上面已認得出）；一律當入口頭像圓盤（face）
  */
+// 找距離數字用的 HUD 範圍：技能列實際從 0.886H 開始，下緣的指示圓盤距離數字落在 0.85H（實機 1568×713）→ 底部範圍收到 0.88
+const TEXT_ZONES = HUD_ZONES.map((z) => (z.y0 === 0.84 ? { ...z, y0: 0.88 } : z));
+
 function discsOnDarkBackground(f: Frame): Indicator[] {
   const { width: W, height: H, data } = f;
   const L = (x: number, y: number) => {
@@ -182,7 +185,7 @@ function discsOnDarkBackground(f: Frame): Indicator[] {
       const i = (y * W + x) * 4;
       // 數字是白字＋黑框，直接縮圖常只取到偏灰的白（實機 640 寬：一張取到 4~5 個 ≥200、下一張 1~2 個）→ 門檻 180
       if (Math.min(data[i]!, data[i + 1]!, data[i + 2]!) < 180) continue;
-      if (HUD_ZONES.some((z) => x / W >= z.x0 && x / W <= z.x1 && y / H >= z.y0 && y / H <= z.y1)) continue;
+      if (TEXT_ZONES.some((z) => x / W >= z.x0 && x / W <= z.x1 && y / H >= z.y0 && y / H <= z.y1)) continue;
       // 右側傷害統計面板（白字，實機到 0.68H）：上面 HUD 範圍只到 0.58
       if (x / W >= 0.85 && y / H <= 0.72) continue;
       pts.push([x, y]);
@@ -209,10 +212,23 @@ function discsOnDarkBackground(f: Frame): Indicator[] {
           if (cx - d < 0 || cx + d >= W || cy - d < 0 || cy + d >= H) continue;
           let ring = 0;
           let outside = 0;
+          let ringDark = 0;
+          let outsideBright = 0;
           for (let k = 0; k < N; k++) {
             const a = (2 * Math.PI * k) / N;
-            if (ringLike(L(cx + r * Math.cos(a), cy + r * Math.sin(a)))) ring++;
-            if (ringLike(L(cx + (d / 2 + 2.5) * Math.cos(a), cy + (d / 2 + 2.5) * Math.sin(a)))) outside++;
+            const lr = L(cx + r * Math.cos(a), cy + r * Math.sin(a));
+            const lo = L(cx + (d / 2 + 2.5) * Math.cos(a), cy + (d / 2 + 2.5) * Math.sin(a));
+            if (ringLike(lr)) ring++;
+            if (ringLike(lo)) outside++;
+            if (lr < 90) ringDark++;
+            if (lo >= 90) outsideBright++;
+          }
+          // 亮地板上的頭像圓盤（實機 Turtle Island）：一圈深色外框（亮度 40~80）、外面是亮地板、裡面整個是亮色頭像
+          // → 深色連通塊只有細環被上面的判斷丟掉；外框明顯比外側暗就算（門檻較高：頭像本身的白色亮點也會被當成數字往上找）
+          if (ringDark / N >= 0.75 && outsideBright / N >= 0.6) {
+            const score = ringDark / N;
+            if (!best || score > best.score) best = { cx, cy, d, score };
+            continue;
           }
           const score = ring / N;
           if (score < 0.6 || outside / N > 0.35) continue;

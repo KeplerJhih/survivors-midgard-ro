@@ -101,6 +101,24 @@ describe('findIndicators', () => {
     expect(p!.x).toBeLessThan(0);
   });
 
+  it('亮地板上的頭像圓盤：中間整個是亮色頭像、只有一圈深色外框，距離數字落在技能列上緣 → 仍是入口圓盤（實機 Turtle Island「MVP 傳送門 28」）', () => {
+    // 實機 640 寬：外框亮度 40~80、內部頭像亮度 ≥ 90 → 深色連通塊只有細環（填滿率不夠）；
+    // 圓盤在畫面下緣時距離數字在 0.85H，被技能列 HUD 範圍（0.84H 起）排除 → 兩條路都認不到，入口找了 8 分鐘
+    const f = frame([]);
+    const cx = 0.45 * W, cy = 177;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const r = Math.hypot(x - cx, y - cy);
+        if (r <= 7 && r >= 5.5) (f.data as Uint8ClampedArray).set([40, 55, 40, 255], (y * W + x) * 4);
+        else if (r < 5.5) (f.data as Uint8ClampedArray).set([200, 170, 160, 255], (y * W + x) * 4);
+      }
+    for (let y = 188; y <= 190; y++) for (let x = Math.round(cx) - 2; x <= Math.round(cx) + 2; x++) (f.data as Uint8ClampedArray).set([255, 255, 255, 255], (y * W + x) * 4);
+    const [p] = findIndicators(f);
+    expect(p?.kind).toBe('target');
+    expect(p!.face).toBe(true);
+    expect(Math.abs(p!.y - (cy - H / 2) / H)).toBeLessThan(0.03);
+  });
+
   it('同樣的圓盤下方沒有白字（樹影）→ 不算', () => {
     expect(findIndicators(frame([{ cx: 100, cy: 70, d: 9, icon: [230, 170, 200] }]))).toEqual([]);
   });
