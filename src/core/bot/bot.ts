@@ -262,10 +262,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       if (!cur || Math.abs(cur.x - keepLeftPage) < 0.01) return null;
       keepLeftPage = null;
     }
-    // 同一格在不同取樣間的位置會偏（點在格子左半、下一張切出格子中心）→ 依格寬判斷「點過」：差不到 0.6 格寬＝同一格
-    // （實機 Turtle Island：先點 0.447、下一張同一格切在 0.465，差 0.018 > 舊門檻 0.015 → 又點一次把它取消，只帶 1 件）。
-    // 格距約 1.2 格寬（實機格寬 0.033、間距 0.04），0.6 格寬不會把隔壁格當成點過
-    const tile = act.keep?.find((k) => !keepTappedX.some((x) => Math.abs(x - k.x) < Math.max(0.015, 0.6 * (k.w ?? 0.03))));
+    // 同一格在不同取樣間的位置會偏（點在格子左半、下一張切出格子中心）→ 依格寬判斷「點過」：差不到 0.75 格寬＝同一格。
+    // 實機 Turtle Island：先點 0.447、下一張同一格切在 0.465（差 0.018 > 舊門檻 0.015）；之後又有 0.446 → 0.465
+    // （差 0.019 > 0.6×格寬 0.031）→ 又點一次把它取消，只帶 1 件。格距約 1.3 格寬（格寬 0.031~0.033、間距 0.04），
+    // 0.75 格寬不會把隔壁格當成點過
+    const tile = act.keep?.find((k) => !keepTappedX.some((x) => Math.abs(x - k.x) < Math.max(0.015, 0.75 * (k.w ?? 0.03))));
     if (tile) {
       keepTappedX.push(tile.x);
       keepPageTaps++;
