@@ -114,14 +114,18 @@ function keepPaid(f: Frame, keep: { x: number; y: number }[]): boolean {
     const x0 = Math.max(0, Math.round((k.x - 0.016) * W)), x1 = Math.min(W - 1, Math.round((k.x + 0.016) * W));
     for (let y = Math.round((k.y + 0.005) * H); y <= Math.min(H - 1, Math.round((k.y + 0.06) * H)); y++) {
       let n = 0;
+      let run = 0;
+      let maxRun = 0;
       for (let x = x0; x <= x1; x++) {
         const i = (y * W + x) * 4;
         const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
         // 有顏色的字（紫 / 橘 / 金…），排除灰白底與黑框
-        if (Math.max(r, g, b) - Math.min(r, g, b) > 40 && Math.max(r, g, b) > 120) n++;
+        if (Math.max(r, g, b) - Math.min(r, g, b) > 40 && Math.max(r, g, b) > 120) n++, (maxRun = Math.max(maxRun, ++run));
+        else run = 0;
       }
-      // 整列幾乎塗滿＝格子的彩色底框（紫色分頁的格子框也是紫的），不是字
-      if (n < x1 - x0 - 1) best = Math.max(best, n);
+      // 一整段連續塗滿＝格子的彩色底框（紫 / 藍色分頁的格子框也有顏色），不是字：字一筆一筆有空隙。
+      // 實機藍色分頁：格子比掃描範圍窄、底框只連續 16~18 點沒塗滿整列 → 被當成價格，免費 3 件都沒帶
+      if (maxRun < 0.8 * n || n < 8) best = Math.max(best, n);
     }
     if (best >= 11) wide++;
   }

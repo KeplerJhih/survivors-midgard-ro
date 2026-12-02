@@ -1555,6 +1555,45 @@ describe('帶回物品：標價是 zeny', () => {
   });
 });
 
+describe('結算頁停住（holdAtResult）', () => {
+  const run = (won: boolean) => {
+    let t = 0;
+    const taps: string[] = [];
+    const store = { v: won };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => ({
+          kind: 'result',
+          x: 0.47,
+          y: 0.93,
+          keep: [0.3, 0.34, 0.38].map((x) => ({ x, y: 0.8, w: 0.033 })),
+          keepTabs: [{ x: 0.45, y: 0.69, pressed: true }],
+        }),
+        pointer: { tap: async (x, y) => void taps.push(`${x},${y}`) },
+      },
+    );
+    bot.holdAtResult(true);
+    for (; t < 40000; t += 250) bot.tick();
+    return { taps, bot };
+  };
+  it('打倒過 MVP：帶完 3 件後停住，不點再玩一次', () => {
+    const { taps, bot } = run(true);
+    expect(taps.filter((p) => p.endsWith(',0.8')).length).toBe(3);
+    expect(taps).not.toContain('0.47,0.93');
+    expect(bot.state.heldAtResult).toBe(true);
+  });
+  it('沒打倒 MVP：一進結算頁就停住', () => {
+    const { taps, bot } = run(false);
+    expect(taps).toEqual([]);
+    expect(bot.state.heldAtResult).toBe(true);
+  });
+});
+
 describe('帶回物品：同一格位置在取樣間偏移', () => {
   it('第一下點在格子左半（0.447）、下一張切出的同一格中心在 0.465 → 不能當成另一格再點（再點＝取消存入）', () => {
     // 實機 Turtle Island 結算頁（傳說 3 件，格寬約 0.033、間距約 0.04）：先點 0.447 存入第 1 格，

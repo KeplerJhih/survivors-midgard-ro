@@ -371,16 +371,26 @@ describe('decideByLayout（結構判斷）', () => {
   it('物品格下方標價是一整排 zeny 數字（沒打倒 MVP）→ keepPaid；只有兩個字的「免費」→ 不標，紫色分頁的紫字「免費」也不標', () => {
     const FOCUS: RGB = [77, 107, 199];
     const P: RGB = [247, 247, 247];
+    // 價格數字一筆一筆有空隙：標籤範圍內每 4 欄挖掉 1 欄（實心色塊會被當成格子的彩色底框）
+    const gaps = (f: Frame) => {
+      for (const [x0, x1] of [[0.466, 0.493], [0.507, 0.534]] as const)
+        for (let y = Math.round(0.862 * f.height); y <= Math.round(0.874 * f.height); y++)
+          for (let x = Math.round(x0 * f.width); x <= Math.round(x1 * f.width); x += 4) {
+            const i = (y * f.width + x) * 4;
+            if (f.data[i] !== 247) (f.data as Uint8ClampedArray).set([...P, 255], i);
+          }
+      return f;
+    };
     const page = (label: RGB, wide = true) =>
-      draw(GRASS, [
+      gaps(draw(GRASS, [
         { x0: 0.161, y0: 0.014, x1: 0.839, y1: 0.986, fill: P, border: [150, 155, 170] },
         { x0: 0.464, y0: 0.8, x1: 0.495, y1: 0.887, fill: P, border: [200, 200, 205] },
         { x0: 0.505, y0: 0.8, x1: 0.536, y1: 0.887, fill: P, border: [200, 200, 205] },
-        { x0: wide ? 0.468 : 0.476, y0: 0.862, x1: wide ? 0.491 : 0.484, y1: 0.874, fill: label, border: label },
-        { x0: wide ? 0.509 : 0.517, y0: 0.862, x1: wide ? 0.532 : 0.525, y1: 0.874, fill: label, border: label },
+        { x0: wide ? 0.466 : 0.476, y0: 0.862, x1: wide ? 0.493 : 0.484, y1: 0.874, fill: label, border: label },
+        { x0: wide ? 0.507 : 0.517, y0: 0.862, x1: wide ? 0.534 : 0.525, y1: 0.874, fill: label, border: label },
         { x0: 0.345, y0: 0.912, x1: 0.48, y1: 0.97, fill: FOCUS, border: FOCUS },
         { x0: 0.353, y0: 0.924, x1: 0.475, y1: 0.959, fill: BTN, border: BTN },
-      ], 291);
+      ], 291));
     const paid = decideByLayout(page([195, 150, 216]), parseLayout(page([195, 150, 216])))!;
     expect(paid.kind).toBe('result');
     expect(paid.keep?.length).toBeGreaterThan(0);
@@ -392,6 +402,17 @@ describe('decideByLayout（結構判斷）', () => {
     const freePurple = decideByLayout(page([195, 150, 216], false), parseLayout(page([195, 150, 216], false)))!;
     expect(freePurple.keep?.length).toBeGreaterThan(0);
     expect(freePurple.keepPaid).toBeUndefined();
+    // 藍色分頁：格子底框是一條連續的藍線、比掃描範圍短（實機：被當成價格 → 打倒 MVP 卻一件都沒帶）
+    const blueEdge = (label: RGB) => {
+      const f = page(label, false);
+      for (const [x0, x1] of [[0.466, 0.493], [0.507, 0.534]] as const)
+        for (let x = Math.round(x0 * f.width); x <= Math.round(x1 * f.width); x++)
+          (f.data as Uint8ClampedArray).set([90, 140, 230, 255], (Math.round(0.885 * f.height) * f.width + x) * 4);
+      return f;
+    };
+    const freeBlue = decideByLayout(blueEdge([223, 135, 59]), parseLayout(blueEdge([223, 135, 59])))!;
+    expect(freeBlue.keep?.length).toBeGreaterThan(0);
+    expect(freeBlue.keepPaid).toBeUndefined();
   });
 
   it('只切出 1 格、左邊還有一格物品圖示（格子沒切出來）→ 用格寬推格距往左補（實機：評分最高的左格沒帶）', () => {

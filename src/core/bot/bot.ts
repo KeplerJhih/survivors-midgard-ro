@@ -50,6 +50,13 @@ export interface BotState {
   lair?: Record<string, number | boolean>;
   /** 除錯：最近一次「首領一死就被傳走」的時間（實機驗證用） */
   arenaExit?: number;
+  /**
+   * 控制（bot.holdAtResult）：結算頁帶完物品後停住、不點離開按鈕（要去 Prontera 轉生時用；外部監看看到 heldAtResult 再關外掛）。
+   * 實機：外部監看等「帶滿 3 件」才關外掛 → 結算頁沒帶（判成付費）時直接點了再玩一次，錯過轉生
+   */
+  holdAtResult?: boolean;
+  /** 已停在結算頁（holdAtResult 開著時） */
+  heldAtResult?: boolean;
   /** 除錯：時鐘是否在走（遊戲設定同步要它成立才會開始） */
   clockTicking?: boolean;
   /**
@@ -71,6 +78,8 @@ export interface Bot {
   update(cfg: BotConfig): void;
   /** 由外部時脈定期呼叫（Worker ticker） */
   tick(): void;
+  /** 結算頁帶完物品後停住、不點離開（要去 Prontera 轉生時由外部打開；關掉＝恢復正常） */
+  holdAtResult(on: boolean): void;
   readonly state: Readonly<BotState>;
 }
 
@@ -681,6 +690,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       Object.values(sense).forEach((s) => s.reset());
       log?.debug('config', next);
     },
+    holdAtResult(on) {
+      state.holdAtResult = on;
+      if (!on) state.heldAtResult = false;
+    },
     tick() {
       state.running = config.enabled;
       if (!config.enabled) return;
@@ -836,6 +849,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           keepForfeit = true;
         }
         const keepStep = act.kind === 'result' && wonMvpThisRun && !act.keepPaid && keepTaken < KEEP_FREE ? nextKeep(act) : null;
+        if (act.kind === 'result' && !keepStep && state.holdAtResult) {
+          if (!state.heldAtResult) log?.info('result: 帶完了，停在結算頁（holdAtResult）');
+          state.heldAtResult = true;
+          return;
+        }
         state.acts = [
           ...state.acts.slice(-9),
           {
