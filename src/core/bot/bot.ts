@@ -212,6 +212,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let hpSeenAt = -Infinity;
   let recoverSince: number | null = null;
   let lastBossAt = -Infinity;
+  /** 首領血條中斷 1 秒以上後又出現時，中斷前最後一次看到的時間（下一隻首領接著出現時，判斷前一隻打倒後多久被傳走） */
+  let prevBossAt = -Infinity;
   /** 時鐘停住期間小地圖位置跳動（走進巢穴＝傳送）的時間 */
   let lairJumpAt = -Infinity;
   let frozenBossSince: number | null = null;
@@ -443,7 +445,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // 巢穴戰中首領血條消失 2 秒以上後被傳走＝打倒後走了出口 / 路線傳送門（巢穴只有打倒 MVP 後才出得去）→ 記下打倒過。
         // 實機：打倒 Turtle General 約 3 秒就進 Niflheim、Rangrid 血條接著出現，路線傳送門名稱沒認到 →
         //「血條消失 5 秒」不成立，打倒過 MVP 沒記到。誤記（地圖上的 Satan Morroc）由結算頁標價擋住付錢
-        if (mmLast && now() - mmSeenAt < 1500 && mvpFight && now() - lastBossAt > 2000 && !wonMvpThisRun &&
+        // 「被傳走前最後一次看到小地圖時，首領已消失 2 秒」：傳送會經過載入畫面（小地圖中斷 1~3 秒），
+        // 不能要求剛看過小地圖（實機 Turtle General → Valhalla：中斷後一出現 Rangrid 血條就來了）
+        // 下一隻首領（Rangrid）的血條可能在同一刻先被讀到 → 用中斷前那隻最後出現的時間
+        const bossBefore = lastBossAt > mmSeenAt ? prevBossAt : lastBossAt;
+        if (mmLast && mvpFight && mmSeenAt - bossBefore > 2000 && !wonMvpThisRun &&
           Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX) {
           log?.info('minimap: 首領血條消失後被傳走＝已打倒 MVP');
           setWon(true);
@@ -1019,6 +1025,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 實機：無盡模式勝利後巢穴內時鐘恢復走動 → 不能靠「停住」判斷，改成首領消失後 30 秒內都找出口
       if (!(frozen && vitals.boss)) frozenBossSince = null;
       if (vitals.boss) {
+        if (t - lastBossAt > 1000) prevBossAt = lastBossAt;
         lastBossAt = t;
         // 一般首領戰中時鐘停住一定是視窗暫停（實機：寶箱視窗讓時鐘停 → 被當成巢穴，打完在地圖上找出口亂轉）；
         // 巢穴內時鐘停住時沒有視窗 → 最近 5 秒沒看到視窗才算巢穴。
