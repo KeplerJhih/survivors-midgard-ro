@@ -63,6 +63,14 @@ export function classifyIcon(r: number, g: number, b: number): IndicatorKind {
 /** 指示圓盤中心離畫面邊緣的最大距離（畫面高度比例；邊距 40~78px＋半徑 24，UI 放大時更寬；實機 1080×869 量到 0.21H） */
 export const EDGE_BAND = 0.3;
 
+/**
+ * 指示圓盤可能的位置：中心 + 方向 × min(到邊距離, 0.4×高)（ui/chest_pointer.gd）→ 靠邊，
+ * 或寬螢幕左右方向離中心 0.4H（實機 1568×713：「MVP 傳送門」圓盤離左緣 0.7H，被當成畫面中間的誤判丟掉，入口找了好幾分鐘）
+ */
+function onPointerPath(W: number, H: number, x: number, y: number): boolean {
+  return Math.min(x, W - x, y, H - y) <= EDGE_BAND * H || Math.hypot(x - W / 2, y - H / 2) >= 0.34 * H;
+}
+
 export function findIndicators(f: Frame): Indicator[] {
   const { width: W, height: H, data } = f;
   const dark = new Uint8Array(W * H);
@@ -118,7 +126,7 @@ export function findIndicators(f: Frame): Indicator[] {
     // 沒有亮色圖示：一般是陰影；但 MVP 頭像可能整個偏暗（實機 Dark Lord）→ 下方有距離數字的仍算入口圓盤
     // 指示圓盤一律畫在畫面邊緣（ui/chest_pointer.gd：離邊 MARGIN 40、底部 78，入口在畫面內時改畫箭頭不畫圓盤）
     // → 只靠「頭像＋距離數字」認的圓盤必須靠邊（實機：角色自己的深色頭髮＋下方白色名字被當成入口圓盤，一直往上走）
-    const nearEdge = Math.min(sx / n, W - sx / n, sy / n, H - sy / n) <= EDGE_BAND * H;
+    const nearEdge = onPointerPath(W, H, sx / n, sy / n);
     if (k < 2) {
       if (!nearEdge || !hasDistanceText(f, sx / n, sy / n, size * H)) continue;
       out.push({ kind: 'target', x: (sx / n - W / 2) / H, y: (sy / n - H / 2) / H, icon: [0, 0, 0], size: Math.max(size, LARGE_DISC), face: true });
@@ -222,7 +230,7 @@ function discsOnDarkBackground(f: Frame): Indicator[] {
         }
     }
     if (!best) continue;
-    const nearEdge = Math.min(best.cx, W - best.cx, best.cy, H - best.cy) <= EDGE_BAND * H;
+    const nearEdge = onPointerPath(W, H, best.cx, best.cy);
     if (!nearEdge) continue;
     out.push({ kind: 'target', x: (best.cx - W / 2) / H, y: (best.cy - H / 2) / H, icon: [0, 0, 0], size: Math.max(best.d / H, LARGE_DISC), face: true });
   }

@@ -82,6 +82,25 @@ describe('findIndicators', () => {
     expect(findIndicators(f)).toEqual([]);
   });
 
+  it('寬畫面：圓盤畫在離中心 0.4H 處（不在邊緣帶）＋距離數字 → 仍是入口圓盤（實機 1568×713 Turtle Island「MVP 傳送門」）', () => {
+    // ui/chest_pointer.gd：中心 + 方向 × min(到邊距離, 0.4×高) → 寬螢幕左右方向離邊緣很遠
+    const WW = 494;
+    const data = new Uint8ClampedArray(WW * H * 4);
+    for (let i = 0; i < WW * H; i++) data.set([...GRASS, 255], i * 4);
+    const cx = WW / 2 - 0.4 * H, cy = H / 2 - 0.08 * H;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < WW; x++) {
+        const r = Math.hypot(x - cx, y - cy);
+        if (r <= 4.5) data.set([30, 34, 28, 255], (y * WW + x) * 4);
+        if (r <= 1.6) data.set([230, 170, 200, 255], (y * WW + x) * 4);
+      }
+    for (let y = Math.round(cy) + 7; y <= Math.round(cy) + 10; y++)
+      for (let x = Math.round(cx) - 2; x <= Math.round(cx) + 2; x++) data.set([255, 255, 255, 255], (y * WW + x) * 4);
+    const [p] = findIndicators({ width: WW, height: H, data });
+    expect(p?.kind).toBe('target');
+    expect(p!.x).toBeLessThan(0);
+  });
+
   it('同樣的圓盤下方沒有白字（樹影）→ 不算', () => {
     expect(findIndicators(frame([{ cx: 100, cy: 70, d: 9, icon: [230, 170, 200] }]))).toEqual([]);
   });
