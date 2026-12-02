@@ -137,8 +137,8 @@ const GAME_RUNNING_MS = 2000;
 const LAIR_NO_WINDOW_MS = 5000;
 /** 時鐘停住＋首領血條連續這麼久＝巢穴戰（原地圖寶箱視窗的停住很短） */
 const LAIR_BOSS_MS = 8000;
-/** 傳送（進巢穴）後這段時間內的時鐘變化視為載入畫面，不算時鐘在走 */
-const LOADING_TICK_MS = 1500;
+/** 傳送（進巢穴）後這段時間內的時鐘變化視為載入畫面，不算時鐘在走（實機：Byalan Kraken 0.7 秒、Thor Volcano Ifrit 1.7 秒） */
+const LOADING_TICK_MS = 3000;
 /** 勝利後看不到出口：沿最後方向走多久、原地等到多久才交回一般走位 */
 const SCREEN_GIVE_UP_TAPS = 12;
 const SCREEN_MUTE_MS = 20000;

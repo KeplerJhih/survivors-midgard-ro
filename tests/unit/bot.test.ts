@@ -2904,6 +2904,49 @@ describe('巢穴判斷：沒看到傳送也能認出', () => {
     expect(store.v).toBe(true);
   });
 
+  it('載入較久：傳送後 1.7 秒才判定出時鐘「跳動」→ 仍認成巢穴戰（實機 Thor Volcano Ifrit：jump 5181 / clk 3454，沒記到打倒過）', () => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let bar = 0;
+    let pos = { x: 40, y: 40 };
+    const store = { v: false };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        bossBar: () => bar,
+        approachExit: () => ['up'],
+        readMinimap: () => ({ player: pos, boss: null }),
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(4000);
+    frozenClock = true; // 入口開了
+    run(4000);
+    // 載入畫面較久：傳送後約 1.7 秒時鐘讀數才連續變兩筆（被當成走動）
+    pos = { x: 120, y: 120 }; // 走進入口（傳送）
+    run(750);
+    digit++, run(1000);
+    digit++, run(1000);
+    run(4000);
+    bar = 0.003;
+    for (let i = 0; i < 6; i++) (bar -= 0.0003), run(500); // 3 秒就打倒
+    bar = 0;
+    run(8000);
+    expect(store.v).toBe(true);
+  });
+
   it('打首領時死掉（血條和 HUD 一起消失、換成結算頁）→ 不算打倒 MVP（實機：被 Beelzebub 打倒，卻當成打倒、花約 100 萬 zeny 帶物品）', () => {
     let t = 0;
     let digit = 0;
