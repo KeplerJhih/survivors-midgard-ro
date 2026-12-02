@@ -971,6 +971,29 @@ function jobChange(regions: Region[], path: 0 | 1): { x: number; y: number } | n
           c.y0 - p.y0 <= 0.25 * rh(p),
       )
       .sort((a, b) => cx(a) - cx(b));
+    // 卡片沒有整張切出來（實機 1568×713：立繪區切成左右兩半、技能區另一塊，右卡只剩技能區）→ 同一側的 panel 合成一欄當卡片；
+    // 要有一塊橫跨整欄（技能區），排除初始技能那種一排好幾張並排小卡的半邊
+    if (!cards.length) {
+      for (const side of [-1, 1]) {
+        const parts = regions.filter(
+          (c) => c !== p && (c.kind === 'panel' || c.kind === 'card') && inside(c, p, 0.01) && rw(c) * rh(c) >= 0.01 && Math.sign(cx(c) - cx(p)) === side,
+        );
+        if (!parts.length) continue;
+        const u = { x0: Math.min(...parts.map((c) => c.x0)), x1: Math.max(...parts.map((c) => c.x1)), y0: Math.min(...parts.map((c) => c.y0)), y1: Math.max(...parts.map((c) => c.y1)) } as Region;
+        if (rw(u) / rw(p) < 0.38 || rw(u) / rw(p) > 0.5 || rh(u) < 0.45 * rh(p)) continue;
+        if (!parts.some((c) => rw(c) >= 0.9 * rw(u))) continue;
+        // 同一張卡的上下兩區幾乎相連（實機間隔 0.007）；初始技能 2×2 選項格上下兩張中間有明顯空隙（0.06）
+        let end = -1;
+        let gap = false;
+        for (const c of [...parts].sort((a, b) => a.y0 - b.y0)) {
+          if (end >= 0 && c.y0 > end + 0.02) gap = true;
+          end = Math.max(end, c.y1);
+        }
+        if (gap) continue;
+        cards.push({ ...parts[0]!, ...u, kind: 'card' });
+      }
+      cards.sort((a, b) => cx(a) - cx(b));
+    }
     if (cards.length === 2) return { x: cx(cards[path]!), y: cy(cards[path]!) };
     if (cards.length !== 1) continue;
     const c = cards[0]!;

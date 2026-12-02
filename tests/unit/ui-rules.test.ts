@@ -68,6 +68,20 @@ describe('decideByLayout（結構判斷）', () => {
       expect(a.x).toBeCloseTo(0.648, 2);
       expect(decideByLayout(f, regions)!.x).toBeCloseTo(0.352, 2);
     });
+    it('實機 1568×713：職業卡被切成上下好幾塊 panel（立繪區左右兩半＋技能區），沒有完整的卡 → 仍認得出、依設定點右卡（修正前被當成初始技能、點了左邊 High Wizard）', () => {
+      const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+      const regions = [
+        { kind: 'other' as const, x0: 0.258, y0: 0.038, x1: 0.742, y1: 0.959, fill: 0.4, luma: 230 },
+        { kind: 'panel' as const, x0: 0.269, y0: 0.165, x1: 0.383, y1: 0.416, fill: 0.8, luma: 230 },
+        { kind: 'panel' as const, x0: 0.384, y0: 0.165, x1: 0.492, y1: 0.416, fill: 0.8, luma: 230 },
+        { kind: 'panel' as const, x0: 0.269, y0: 0.423, x1: 0.492, y1: 0.9, fill: 0.8, luma: 240 },
+        { kind: 'panel' as const, x0: 0.509, y0: 0.423, x1: 0.73, y1: 0.89, fill: 0.8, luma: 240 },
+      ];
+      const a = decideByLayout(f, regions, undefined, { jobPath: 'second' })!;
+      expect(a.kind).toBe('job');
+      expect(a.x).toBeGreaterThan(0.55);
+      expect(decideByLayout(f, regions)!.x).toBeLessThan(0.45);
+    });
     it('兩張都切得出來 → 依設定點對應的那張', () => {
       const g = draw(GRASS, [
         { x0: 0.24, y0: 0.08, x1: 0.76, y1: 0.92, fill: PANEL },
