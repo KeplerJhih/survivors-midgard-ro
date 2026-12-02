@@ -250,6 +250,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   const keepTabTried = new Set<number>();
   /** 剛點了分頁：離開的那頁位置。確認「按下」的分頁換掉之前不點格子（分頁沒切成功＝還在原頁，再點＝取消存入） */
   let keepLeftPage: number | null = null;
+  /** 離開那頁的物品格（格數、那排高度）：認不出「按下」的分頁時，靠格子整批換掉判斷已換頁 */
+  let keepLeftTiles: { n: number; y: number } | null = null;
   const nextKeep = (act: ScreenAction): { x: number; y: number; what: string } | null => {
     const tabs = act.keepTabs ?? [];
     const cur = tabs.find((t) => t.pressed);
@@ -259,8 +261,15 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     // 實機第一下點到第 7 格、之後再點第 2、3 格，評分最高的第 1 格沒帶）
     // 實機：分頁只認出 [傳說][其餘(0)]，點了灰掉的「其餘」沒反應 → 又點了傳說那格，把傳說裝取消了
     if (keepLeftPage !== null) {
-      if (!cur || Math.abs(cur.x - keepLeftPage) < 0.01) return null;
+      // 認不出「按下」的分頁（實機：紫色分頁 2 排 17 格，分頁列跟著上移、只認出一顆沒按下的分頁）→
+      // 看物品格有沒有整批換掉：格數差 3 以上或那排高度差 0.03 以上＝已換頁（同一頁取樣間只會差 1~2 格、位置差很小）
+      const k0 = act.keep?.[0];
+      const tilesChanged =
+        !cur && keepLeftTiles !== null && k0 !== undefined &&
+        (Math.abs((act.keep?.length ?? 0) - keepLeftTiles.n) >= 3 || Math.abs(k0.y - keepLeftTiles.y) >= 0.03);
+      if (!tilesChanged && (!cur || Math.abs(cur.x - keepLeftPage) < 0.01)) return null;
       keepLeftPage = null;
+      keepLeftTiles = null;
     }
     // 同一格在不同取樣間的位置會偏（點在格子左半、下一張切出格子中心）→ 依格寬判斷「點過」：差不到 0.75 格寬＝同一格。
     // 實機 Turtle Island：先點 0.447、下一張同一格切在 0.465（差 0.018 > 舊門檻 0.015）；之後又有 0.446 → 0.465
@@ -281,6 +290,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     keepPageTaps = 0;
     keepTappedX.length = 0;
     keepLeftPage = cur.x;
+    keepLeftTiles = act.keep?.length ? { n: act.keep.length, y: act.keep[0]!.y } : null;
     return { x: next.x, y: next.y, what: 'tab' };
   };
   let detourUntil = -Infinity;

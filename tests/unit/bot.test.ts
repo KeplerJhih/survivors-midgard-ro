@@ -1727,6 +1727,49 @@ describe('帶回物品：第一下點在格子最左緣', () => {
   });
 });
 
+describe('帶回物品：換頁後認不出按下的分頁', () => {
+  it('傳說頁 2 件帶完、切到紫色頁後分頁只認出一顆沒按下的 → 看格子整批換掉，照樣帶第 3 件（實機：只帶 2 件就離開）', () => {
+    let t = 0;
+    const taps: string[] = [];
+    const store = { v: true };
+    let page: 'legend' | 'purple' = 'legend';
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () =>
+          page === 'legend'
+            ? {
+                kind: 'result',
+                x: 0.47,
+                y: 0.93,
+                keep: [0.48, 0.517].map((x) => ({ x, y: 0.84, w: 0.031 })),
+                keepTabs: [{ x: 0.452, y: 0.75, pressed: true }, { x: 0.5, y: 0.75, pressed: false }],
+              }
+            : {
+                kind: 'result',
+                x: 0.47,
+                y: 0.93,
+                keep: Array.from({ length: 17 }, (_, i) => ({ x: 0.22 + i * 0.0345, y: 0.8, w: 0.031 })),
+                keepTabs: [{ x: 0.5, y: 0.67, pressed: false }],
+              },
+        pointer: {
+          tap: async (x, y) => {
+            taps.push(`${x},${y}`);
+            if (x === 0.5 && y === 0.75) page = 'purple';
+          },
+        },
+      },
+    );
+    for (; t < 60000; t += 250) bot.tick();
+    expect(taps.filter((p) => p.endsWith(',0.84')).length).toBe(2);
+    expect(taps.filter((p) => p.endsWith(',0.8')).length).toBe(1);
+  });
+});
+
 describe('帶回物品：切分頁沒成功', () => {
   it('點了分頁、頁面沒換（點到灰掉的分頁）→ 不再點同一頁已帶的格子（再點＝取消存入）', () => {
     // 實機：傳說頁 1 件帶完，分頁只認出 [傳說][其餘(0)]，點了灰掉的「其餘」沒反應 → 又點傳說那格，傳說裝被取消
