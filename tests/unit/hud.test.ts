@@ -45,6 +45,20 @@ describe('readHp', () => {
 });
 
 describe('createHpTracker', () => {
+  it('HP 條變紅（遊戲在 < 25% 才變紅）→ 比例最多 0.25，就算滿血長度被記錯（實機 Rangrid：4px 紅條讀成 1）', () => {
+    const t = createHpTracker();
+    t.update({ fill: 17, low: false, y: 0.041 });
+    t.update({ fill: 2, low: true, y: 0.02 }); // 上方的紅色特效被當成更上面的 HP 列 → 滿血長度重算
+    expect(t.update({ fill: 4, low: true, y: 0.041 })!.ratio).toBeLessThanOrEqual(0.25);
+  });
+
+  it('上方的紅色短條不當成「更上面的 HP 列」而重算滿血長度（實機 Rangrid 紅色特效）', () => {
+    const t = createHpTracker();
+    t.update({ fill: 17, low: false, y: 0.041 });
+    t.update({ fill: 2, low: true, y: 0.02 });
+    expect(t.update({ fill: 9, low: false, y: 0.041 })!.ratio).toBeCloseTo(9 / 17, 2);
+  });
+
   it('HP 條暫時抓不到（讀到下方 SP 條）重新學列後，滿血長度不能重算：所有條等長（實機 Rangrid：HP 18% 讀成 1、不撤退而陣亡）', () => {
     const t = createHpTracker();
     t.update({ fill: 50, low: false, y: 0.04 });

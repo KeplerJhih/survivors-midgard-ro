@@ -91,12 +91,17 @@ export function createHpTracker(): HpTracker {
           full = lost.full;
           lost = null;
         }
-        // 找到更上面的列＝先前抓到的是下面的條（例如重新載入後第一筆就是經驗條）→ 滿血長度重算
+        // 找到更上面的列＝先前抓到的是下面的條（例如重新載入後第一筆就是經驗條）→ 滿血長度重算。
+        // 紅色短條不算：紅色只會出現在血量 < 25% 的 HP 條，HP 列上方的紅色是特效（實機 Rangrid 全螢幕紅光）
+        // → 把它當成新的 HP 列會讓滿血長度變成幾 px，之後 HP 條都讀成滿血
+        if (r.low && hpY !== Infinity && r.y < hpY - 0.012) return null;
         if (r.y < hpY - 0.012) full = 0;
         hpY = Math.min(hpY, r.y);
       }
       full = Math.max(full, r.fill);
       last = full ? r.fill / full : 1;
+      // HP 條變紅＝遊戲判定 < 25%（GAUGE_RED）：滿血長度若記錯也不會讀成高血量
+      if (r.low) last = Math.min(last, 0.25);
       return { ratio: last, low: r.low };
     },
   };
