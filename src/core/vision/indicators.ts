@@ -172,12 +172,14 @@ export function findIndicators(f: Frame): Indicator[] {
 // 找距離數字用的 HUD 範圍：技能列實際從 0.886H 開始，下緣的指示圓盤距離數字落在 0.85H（實機 1568×713）→ 底部範圍收到 0.88
 const TEXT_ZONES = HUD_ZONES.map((z) => (z.y0 === 0.84 ? { ...z, y0: 0.88 } : z));
 
+/** 距離數字候選群的上限：畫面上的指示圓盤最多十來個 */
+const MAX_TEXT_CLUSTERS = 30;
+
 function discsOnDarkBackground(f: Frame): Indicator[] {
   const { width: W, height: H, data } = f;
-  const L = (x: number, y: number) => {
-    const i = (Math.round(y) * W + Math.round(x)) * 4;
-    return luma(data[i]!, data[i + 1]!, data[i + 2]!);
-  };
+  // 亮度先算一次查表：下面每個候選圓心都要取樣上百點（實機 Valhalla 光柱等亮斑很多時每次 400ms、遊戲卡住）
+  let lumaMap: Uint8Array | null = null;
+  const L = (x: number, y: number) => lumaMap![Math.round(y) * W + Math.round(x)]!;
   // 白色像素（距離數字）分群
   const pts: [number, number][] = [];
   for (let y = 0; y < H; y++)
@@ -201,8 +203,17 @@ function discsOnDarkBackground(f: Frame): Indicator[] {
   const out: Indicator[] = [];
   const N = 32;
   const ringLike = (l: number) => l >= 70 && l < 200;
-  for (const c of clusters) {
-    if (c.n < 2 || c.y1 - c.y0 > 0.04 * H || c.x1 - c.x0 > 0.1 * H) continue;
+  const COS = Array.from({ length: N }, (_, k) => Math.cos((2 * Math.PI * k) / N));
+  const SIN = Array.from({ length: N }, (_, k) => Math.sin((2 * Math.PI * k) / N));
+  // 像數字大小的白點群太多＝滿地亮斑 / 特效（實機 Byalan Island 巢穴：約 250 群，每次找 400ms、遊戲畫面卡住），
+  // 不是畫面邊緣那幾個距離數字 → 不找（同上面「大片白色」）
+  const textLike = clusters.filter((c) => !(c.n < 2 || c.y1 - c.y0 > 0.04 * H || c.x1 - c.x0 > 0.1 * H));
+  if (textLike.length > MAX_TEXT_CLUSTERS) return [];
+  if (textLike.length) {
+    lumaMap = new Uint8Array(W * H);
+    for (let i = 0; i < W * H; i++) lumaMap[i] = luma(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!);
+  }
+  for (const c of textLike) {
     const gx = (c.x0 + c.x1) / 2;
     let best: { cx: number; cy: number; d: number; score: number } | null = null;
     for (let d = 0.05 * H; d <= 0.08 * H; d += 0.005 * H) {
@@ -217,14 +228,17 @@ function discsOnDarkBackground(f: Frame): Indicator[] {
           let innerDark = 0;
           const ri = r - 0.01 * H;
           for (let k = 0; k < N; k++) {
-            const a = (2 * Math.PI * k) / N;
-            const lr = L(cx + r * Math.cos(a), cy + r * Math.sin(a));
-            const lo = L(cx + (d / 2 + 2.5) * Math.cos(a), cy + (d / 2 + 2.5) * Math.sin(a));
+            const lr = L(cx + r * COS[k]!, cy + r * SIN[k]!);
             if (ringLike(lr)) ring++;
-            if (ringLike(lo)) outside++;
             if (lr < 90) ringDark++;
+          }
+          // 外環本身就不像（兩種判斷都需要外環：深色外框 ≥ 0.75 或環狀亮度 ≥ 0.6）→ 不用再取外側 / 內側
+          if (ringDark / N < 0.75 && ring / N < 0.6) continue;
+          for (let k = 0; k < N; k++) {
+            const lo = L(cx + (d / 2 + 2.5) * COS[k]!, cy + (d / 2 + 2.5) * SIN[k]!);
+            if (ringLike(lo)) outside++;
             if (lo >= 90) outsideBright++;
-            if (L(cx + ri * Math.cos(a), cy + ri * Math.sin(a)) < 90) innerDark++;
+            if (L(cx + ri * COS[k]!, cy + ri * SIN[k]!) < 90) innerDark++;
           }
           // 亮地板上的頭像圓盤（實機 Turtle Island）：一圈深色外框（亮度 40~80）、外面是亮地板、裡面整個是亮色頭像
           // → 深色連通塊只有細環被上面的判斷丟掉；外框明顯比外側暗就算（門檻較高：頭像本身的白色亮點也會被當成數字往上找）

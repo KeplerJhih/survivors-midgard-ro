@@ -256,3 +256,17 @@ describe('findIndicators：圓盤畫在黑色虛空上', () => {
     expect(findIndicators(f).filter((i) => i.face)).toHaveLength(0);
   });
 });
+
+describe('效能', () => {
+  it('滿地像數字的白色亮斑（實機巢穴約 250 群）→ 不逐一找外環，100ms 內完成（修正前約 1 秒，遊戲畫面卡住）', () => {
+    const W = 640, H = 291;
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) data.set([120, 120, 120, 255], i * 4);
+    for (let y = 60; y < 230; y += 9)
+      for (let x = 150; x < 480; x += 9) for (const [dx, dy] of [[0, 0], [1, 0], [0, 1]]) data.set([230, 230, 230, 255], ((y + dy!) * W + x + dx!) * 4);
+    const s = performance.now();
+    findIndicators({ width: W, height: H, data });
+    expect(performance.now() - s).toBeLessThan(100);
+  });
+});
+

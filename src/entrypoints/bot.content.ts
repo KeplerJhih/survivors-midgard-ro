@@ -116,7 +116,25 @@ export default defineContentScript({
       }
       return legacy?.kind === 'result' ? legacy : null;
     };
-    const bot = createBot(settings.bot, {
+    // 效能量測：每個畫面辨識累計耗時（__msbot.perf()）。實機：巢穴裡主執行緒被外掛佔滿、遊戲畫面卡住
+    const perf: Record<string, { n: number; ms: number }> = {};
+    const timed = <T extends object>(deps: T): T => {
+      for (const [k, v] of Object.entries(deps)) {
+        if (typeof v !== 'function' || k === 'now') continue;
+        (deps as Record<string, unknown>)[k] = (...a: unknown[]) => {
+          const s = performance.now();
+          try {
+            return (v as (...x: unknown[]) => unknown)(...a);
+          } finally {
+            const e = (perf[k] ??= { n: 0, ms: 0 });
+            e.n++;
+            e.ms += performance.now() - s;
+          }
+        };
+      }
+      return deps;
+    };
+    const bot = createBot(settings.bot, timed<Parameters<typeof createBot>[1]>({
       keyboard,
       gameSync,
       now: () => performance.now(),
@@ -206,7 +224,7 @@ export default defineContentScript({
       },
       pointer,
       log,
-    });
+    }));
     const overlay = createOverlay(document);
     let removeTouch: (() => void) | null = null;
     // 掛機時鎖定畫面比例：畫面辨識只需要認一種版面（視窗形狀因人而異）
@@ -287,6 +305,14 @@ export default defineContentScript({
       /** DevTools：__msbot.reloadExtension() → 載入最新 build 並重新注入（不刷新遊戲） */
       /** DevTools：__msbot.trace() → 最近送出的按鍵 / 點擊與畫面判斷（t 為 performance.now） */
       trace: () => trace.list(),
+      /** DevTools：__msbot.perf(reset?) → 各畫面辨識的呼叫次數與累計耗時（ms），耗時多的在前 */
+      perf(reset?: boolean) {
+        const out = Object.entries(perf)
+          .map(([k, v]) => ({ k, n: v.n, ms: Math.round(v.ms), avg: +(v.ms / v.n).toFixed(2) }))
+          .sort((a, b) => b.ms - a.ms);
+        if (reset) for (const k of Object.keys(perf)) delete perf[k];
+        return out;
+      },
       /** DevTools：__msbot.screens() → 最近判斷出視窗時的取樣圖（{t, what, url}） */
       screens() {
         return shots.list().map(({ t, what, frame }) => {
