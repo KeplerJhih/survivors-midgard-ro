@@ -82,6 +82,16 @@ describe('decideByLayout（結構判斷）', () => {
       expect(a.x).toBeGreaterThan(0.55);
       expect(decideByLayout(f, regions)!.x).toBeLessThan(0.45);
     });
+    it('腐化寶箱（Hel / Valhalla 兩張卡在面板下半部）不是轉職畫面（實機 Thor Volcano：被當成轉職、照「右邊」選了 Valhalla）', () => {
+      const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+      const regions = [
+        { kind: 'other' as const, x0: 0.228, y0: 0.017, x1: 0.77, y1: 0.983, fill: 0.38, luma: 239 },
+        { kind: 'panel' as const, x0: 0.234, y0: 0.447, x1: 0.494, y1: 0.973, fill: 0.76, luma: 246 },
+        { kind: 'panel' as const, x0: 0.503, y0: 0.447, x1: 0.764, y1: 0.973, fill: 0.83, luma: 246 },
+        { kind: 'button' as const, x0: 0.244, y0: 0.914, x1: 0.484, y1: 0.952, fill: 0.82, luma: 255 },
+      ];
+      expect(decideByLayout(f, regions, undefined, { jobPath: 'second' })?.kind).not.toBe('job');
+    });
     it('兩張都切得出來 → 依設定點對應的那張', () => {
       const g = draw(GRASS, [
         { x0: 0.24, y0: 0.08, x1: 0.76, y1: 0.92, fill: PANEL },

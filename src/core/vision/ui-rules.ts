@@ -980,7 +980,8 @@ function jobChange(regions: Region[], path: 0 | 1): { x: number; y: number } | n
         );
         if (!parts.length) continue;
         const u = { x0: Math.min(...parts.map((c) => c.x0)), x1: Math.max(...parts.map((c) => c.x1)), y0: Math.min(...parts.map((c) => c.y0)), y1: Math.max(...parts.map((c) => c.y1)) } as Region;
-        if (rw(u) / rw(p) < 0.38 || rw(u) / rw(p) > 0.5 || rh(u) < 0.45 * rh(p)) continue;
+        // 與整張卡相同的高度 / 位置條件：腐化寶箱的兩張卡只在面板下半部（實機頂端在面板 0.44 處）→ 不是職業卡
+        if (rw(u) / rw(p) < 0.38 || rw(u) / rw(p) > 0.5 || rh(u) < 0.7 * rh(p) || u.y0 - p.y0 > 0.25 * rh(p)) continue;
         if (!parts.some((c) => rw(c) >= 0.9 * rw(u))) continue;
         // 同一張卡的上下兩區幾乎相連（實機間隔 0.007）；初始技能 2×2 選項格上下兩張中間有明顯空隙（0.06）
         let end = -1;
