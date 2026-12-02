@@ -72,18 +72,14 @@ export function decideByLayout(
 ): ScreenAction | null {
   const act = decideCore(f, regions, rarity, opts);
   if (act?.kind !== 'result') return act;
-  let found = keepTiles(regions, f.width / f.height);
   // 物品少時格子、分頁鈕的邊框在取樣圖上太淡（亮度差 < 18），全部和大面板連成一塊 → 用較細的邊緣門檻再切一次
   // （實機 Turtle Island：只有 1 件傳說可帶，0 格 → 一件都沒帶就離開。門檻 8 切得出 0.484~0.516 × 0.808~0.887）
   // 還是切不出來再降到 5（實機 Cursed Abbey 無盡模式：傳說 2 件的邊框差不到 8，門檻 8 也切不出來 → 一件都沒帶）
   // 再降到 4（實機 Payon Cave 傳說 2 件：門檻 5 在 8 張畫面裡一半切不出來 → 等不到、退回 3 次後一件都沒帶就離開；門檻 4 每張都切得出 2 格）
-  for (const edge of [8, 5, 4]) {
-    if (found.length) break;
-    const fine = parseLayout(f, { edge });
-    found = keepTiles(fine, f.width / f.height);
-    if (found.length) regions = fine;
-  }
-  if (!found.length) return act;
+  const picked = pickKeepRow([regions, ...[8, 5, 4].map((edge) => () => parseLayout(f, { edge }))], f.width / f.height);
+  if (!picked) return act;
+  const found = picked.found;
+  regions = picked.regions;
   // 往左推不超出包住物品列的大面板（面板外是遊戲畫面，起伏也大）
   const box = regions
     .filter((r) => r.x0 <= found[0]!.x && r.x1 >= found[0]!.x && r.y0 <= found[0]!.y && r.y1 >= found[0]!.y && rw(r) * rh(r) >= 0.2)
@@ -233,6 +229,28 @@ export function keepTabs(regions: Region[], keep: { x: number; y: number }[]): {
   const minL = Math.min(...row.map((t) => t.luma));
   const maxL = Math.max(...row.map((t) => t.luma));
   return row.map((t) => ({ x: cx(t), y: cy(t), pressed: maxL - minL >= 12 && t.luma === minL }));
+}
+
+/**
+ * 依序用越來越細的邊緣門檻找物品格：找到「上方有分頁鈕」的一排就用它；都沒有分頁就用第一個找到的。
+ * 只切得出上方「本局卡片」列（上面沒有分頁）時要繼續往細的找：實機 Ant Hell 預設門檻只切出 Maya 卡片圖示，
+ * 物品格、分頁鈕邊框淡要門檻 5 才切得出 → 點了卡片 2 下，傳說 2 件沒帶就離開
+ */
+export function pickKeepRow(
+  sets: (Region[] | (() => Region[]))[],
+  aspect: number,
+): { found: { x: number; y: number; w?: number }[]; regions: Region[] } | null {
+  // 分頁至少 2 顆（傳說 / 紫色 / 其餘）才算：本局卡片列上方也可能剛好有 1 顆按鈕被當成分頁（實機 x 0.72）
+  // 都沒有分頁時取最下面那排（物品格一定在本局卡片列下方）
+  let low: { found: { x: number; y: number; w?: number }[]; regions: Region[] } | null = null;
+  for (const set of sets) {
+    const regions = typeof set === 'function' ? set() : set;
+    const found = keepTiles(regions, aspect);
+    if (!found.length) continue;
+    if (keepTabs(regions, found).length >= 2) return { found, regions };
+    if (!low || found[0]!.y > low.found[0]!.y + 0.02) low = { found, regions };
+  }
+  return low;
 }
 
 /**

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Frame } from '@/core/vision/frame';
 import { parseLayout, type Region } from '@/core/vision/layout';
-import { decideByLayout, keepTabs, keepTiles } from '@/core/vision/ui-rules';
+import { decideByLayout, keepTabs, keepTiles, pickKeepRow } from '@/core/vision/ui-rules';
 
 type RGB = [number, number, number];
 const W = 640;
@@ -858,6 +858,20 @@ describe('結算頁帶回 Kafra 倉庫物品格', () => {
     const k = keepTiles([card, item, ...tabs], 1920 / 873);
     expect(k).toHaveLength(1);
     expect(k[0]!.y).toBeCloseTo(0.823, 2);
+  });
+
+  it('預設門檻只切得出上方「本局卡片」列（上面沒分頁）→ 繼續用細門檻，取分頁鈕正下方的物品格（實機 Ant Hell 640×291：點了 Maya 卡片，傳說 2 件沒帶）', () => {
+    const R = (kind: 'panel' | 'other' | 'button', x0: number, y0: number, x1: number, y1: number) => ({ kind, x0, y0, x1, y1, fill: 0.6, luma: 240 });
+    // 本局卡片列上方剛好有一顆按鈕（實機預設門檻切出的分頁只有 x 0.72 一顆）
+    const base = [R('panel', 0.166, 0.557, 0.834, 0.667), R('other', 0.308, 0.612, 0.333, 0.653), R('button', 0.356, 0.612, 0.406, 0.653), R('button', 0.7, 0.53, 0.74, 0.57)];
+    const tabs = [R('button', 0.433, 0.722, 0.473, 0.77), R('button', 0.481, 0.722, 0.519, 0.763), R('button', 0.527, 0.722, 0.566, 0.763)];
+    const e8 = [...base, R('button', 0.433, 0.722, 0.475, 0.77)];
+    const e5 = [...base, ...tabs, R('other', 0.505, 0.801, 0.536, 0.887)];
+    const e4 = [...base, ...tabs, R('other', 0.464, 0.814, 0.495, 0.887), R('other', 0.505, 0.814, 0.536, 0.887)];
+    const p = pickKeepRow([base, e8, e5, e4], 640 / 291)!;
+    expect(p.found[0]!.y).toBeGreaterThan(0.8);
+    // 都沒有分頁（只有一個稀有度、分頁切不出來）→ 照舊用第一個找到的
+    expect(pickKeepRow([base], 640 / 291)!.found[0]!.y).toBeCloseTo(0.632, 2);
   });
 
   it('最下排按鈕列的殘片（底邊 > 0.9）不當物品格', () => {
