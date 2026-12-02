@@ -44,7 +44,9 @@ export function readHp(f: Frame): HpReading | null {
         runStart = -1;
       }
     }
-    if (!best || best.end - best.start + 1 < Math.max(2, 0.008 * W)) continue;
+    // 紅色（HP < 25%）是固定的 GAUGE_RED，雜訊少 → 2px 就算；藍色要 0.008 寬，避免零星藍點。
+    // 實機 640 寬：HP 4% 紅條只有 3px，被最短長度擋掉 → 讀到下面的 SP 滿條、當成滿血不撤退
+    if (!best || best.end - best.start + 1 < (best.red ? 2 : Math.max(2, 0.008 * W))) continue;
     return { fill: best.end - best.start + 1, low: best.red, y: y / H };
   }
   return null;

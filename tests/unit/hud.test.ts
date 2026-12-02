@@ -27,6 +27,15 @@ describe('readHp', () => {
   it('HP 條變紅（< 25%）→ low', () => {
     expect(readHp(frame(4, [235, 77, 97]))!.low).toBe(true);
   });
+
+  it('HP 剩幾 % 的紅色短條（比藍條的最短長度還短）也要讀到，不能跳去讀下面的 SP 條（實機 640 寬：HP 4% 紅條 3px → 讀成 SP 滿條、不撤退）', () => {
+    const W2 = 640;
+    const data = new Uint8ClampedArray(W2 * H * 4);
+    for (let i = 0; i < W2 * H; i++) data.set([245, 246, 250, 255], i * 4);
+    for (let x = 48; x < 51; x++) data.set([235, 77, 97, 255], (8 * W2 + x) * 4);
+    for (let x = 48; x < 100; x++) data.set([84, 140, 242, 255], (20 * W2 + x) * 4);
+    expect(readHp({ width: W2, height: H, data })).toMatchObject({ fill: 3, low: true });
+  });
 });
 
 describe('createHpTracker', () => {
