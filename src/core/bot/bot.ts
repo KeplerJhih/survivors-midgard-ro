@@ -1082,7 +1082,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           flee: frozen || exitSeek ? null : sense.swirl.get(t),
           danger: sense.danger.get(t),
           ...vitals,
-          lowHp: vitals.lowHp && !exitSeek,
+          // 時間停住、沒有首領（入口開著 / 打完的巢穴）：HP 不會回，撤退只會原地繞圈 → 不撤退，照樣走入口 / 出口
+          // （實機 Valhalla 打完 Rangrid、巢穴戰狀態被清掉，HP 35% 繞了 2 分鐘）
+          lowHp: vitals.lowHp && !exitSeek && !(frozen && !vitals.boss),
         },
         { patrol: moves.patrol(elapsed), retreat: moves.retreat(elapsed), kite: moves.kite(elapsed) },
       );

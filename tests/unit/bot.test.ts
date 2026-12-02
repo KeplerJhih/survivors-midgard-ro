@@ -1161,6 +1161,38 @@ describe('巢穴勝利後低血量', () => {
   });
 });
 
+describe('時間停住、沒有首領、低血量', () => {
+  it('巢穴戰狀態已被清掉（不是找出口）也不原地撤退：時間停住 HP 不會回，撤退只會一直繞圈（實機 Valhalla 打完 Rangrid，HP 35% 繞了 2 分鐘）', () => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle', karmaRoute: 'off' },
+      {
+        keyboard,
+        now: () => t,
+        readHp: () => ({ fill: 2, low: true }),
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        bossBar: () => 0,
+        approachSwirl: () => ['up'],
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(4000);
+    frozenClock = true;
+    run(8000);
+    expect(bot.state.activity).toBe('enter');
+    expect(bot.state.dirs).toEqual(['up']);
+  });
+});
+
 describe('因果路線傳送門（打完 MVP 後走 Niflheim）', () => {
   const win = (karmaRoute: KarmaRoute, red: boolean) => {
     let t = 0;
