@@ -1627,6 +1627,40 @@ describe('結算頁停住（holdAtResult）', () => {
   });
 });
 
+describe('帶回物品：帶回後格子變金底「已存入」', () => {
+  it('帶 1 件後下一張被判成付費（keepPaid）→ 不放棄，照樣帶滿 3 件（實機：只帶 1 件就離開）', () => {
+    let t = 0;
+    const taps: string[] = [];
+    const store = { v: true };
+    let kept = 0;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => ({
+          kind: 'result',
+          x: 0.47,
+          y: 0.93,
+          keep: [0.3, 0.34, 0.38].map((x) => ({ x, y: 0.8, w: 0.033 })),
+          keepTabs: [{ x: 0.45, y: 0.69, pressed: true }],
+          ...(kept > 0 ? { keepPaid: true as const } : {}),
+        }),
+        pointer: {
+          tap: async (x, y) => {
+            taps.push(`${x},${y}`);
+            if (y === 0.8) kept++;
+          },
+        },
+      },
+    );
+    for (; t < 40000; t += 250) bot.tick();
+    expect(taps.filter((p) => p.endsWith(',0.8')).length).toBe(3);
+  });
+});
+
 describe('帶回物品：同一格位置在取樣間偏移', () => {
   it('第一下點在格子左半（0.447）、下一張切出的同一格中心在 0.465 → 不能當成另一格再點（再點＝取消存入）', () => {
     // 實機 Turtle Island 結算頁（傳說 3 件，格寬約 0.033、間距約 0.04）：先點 0.447 存入第 1 格，
