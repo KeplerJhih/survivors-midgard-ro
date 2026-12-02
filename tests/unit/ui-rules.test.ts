@@ -511,6 +511,26 @@ describe('decideByLayout（結構判斷）', () => {
     expect(decide(f)?.kind).not.toBe('result');
   });
 
+  it('任務 NPC 視窗在寬畫面（1568×713）也算「寬」、又高 → 不是結算頁；點有焦點的「我來幫忙！」（實機 Thor Volcano：當成結算頁一直點「先不要」）', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const regions = [
+      { kind: 'other' as const, x0: 0.216, y0: 0.017, x1: 0.783, y1: 0.983, fill: 0.38, luma: 239 },
+      { kind: 'other' as const, x0: 0.223, y0: 0.399, x1: 0.777, y1: 0.9, fill: 0.44, luma: 246 },
+      { kind: 'panel' as const, x0: 0.234, y0: 0.619, x1: 0.766, y1: 0.732, fill: 0.87, luma: 254 },
+      { kind: 'panel' as const, x0: 0.234, y0: 0.759, x1: 0.766, y1: 0.876, fill: 0.69, luma: 254 },
+      { kind: 'button' as const, x0: 0.644, y0: 0.931, x1: 0.691, y1: 0.969, fill: 0.38, luma: 255 },
+      { kind: 'button' as const, x0: 0.703, y0: 0.931, x1: 0.777, y1: 0.969, fill: 0.42, luma: 255 },
+    ];
+    // 「我來幫忙！」外圈的焦點藍框
+    const [bx0, bx1, by0, by1] = [Math.round(0.703 * 640), Math.round(0.777 * 640), Math.round(0.931 * 291), Math.round(0.969 * 291)];
+    for (let y = by0 - 2; y <= by1 + 1; y++)
+      for (let x = bx0 - 2; x <= bx1 + 1; x++)
+        if (x < bx0 || x >= bx1 || y < by0 || y >= by1) f.data.set([84, 140, 242, 255], (y * 640 + x) * 4);
+    const a = decideByLayout(f, regions);
+    expect(a?.kind).not.toBe('result');
+    expect(a?.x).toBeCloseTo(0.74, 2);
+  });
+
   it('初始技能 2×2 選項格：點色帶與眾不同的「上次選擇」那張', () => {
     const f = draw(GRASS, [
       { x0: 0.31, y0: 0.22, x1: 0.69, y1: 0.78, fill: PANEL },

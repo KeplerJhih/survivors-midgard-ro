@@ -438,7 +438,19 @@ function decideCore(
   }
   // 結算頁（全螢幕面板、最下排在畫面底部）：按鈕邊框淡，切出幾顆不一定（實機：有時頭尾兩顆、有時中間兩顆被當成
   // 一般對話框點了「前往 Prontera」進城鎮）→ 直接沿按鈕底邊掃圓角記號切出每顆按鈕
-  const resultBox = regions.find((r) => isWide(r) && rh(r) >= 0.7 && Math.abs(cx(r) - 0.5) < 0.06);
+  // 底部按鈕貼著面板右緣（靠右對齊）＝任務 NPC 等對話框（[先不要][我來幫忙！]）；結算頁的按鈕排置中、離兩側很遠。
+  // 實機 Thor Volcano（1568×713）：任務視窗 0.57W＝1.25H 也算「寬」、高 0.97 → 被當成結算頁，一直點「先不要」、
+  // 又以為對局結束去同步遊戲設定（開暫停選單）
+  const rightAligned = (g: Region[], p: Region) => g.some((b) => b.x1 >= p.x1 - 0.04);
+  const lowIn = (r: Region) => buttons.filter((b) => cy(b) >= 0.85 && b.x0 >= r.x0 && b.x1 <= r.x1);
+  const tallBox = regions.find((r) => isWide(r) && rh(r) >= 0.7 && Math.abs(cx(r) - 0.5) < 0.06);
+  if (tallBox && rightAligned(lowIn(tallBox), tallBox)) {
+    // 任務視窗：點有焦點藍框的那顆（「我來幫忙！」），切不出焦點就點最右邊那顆
+    const low = lowIn(tallBox).sort((a, b) => a.x0 - b.x0);
+    const pick = low.find((b) => hasFocusFrame(f, b)) ?? low[low.length - 1]!;
+    return tap('dialog', pick);
+  }
+  const resultBox = tallBox;
   if (resultBox) {
     // 底排只切得出一顆有焦點藍框的寬按鈕＝「選擇目的地 · XX 已解鎖！」（預設焦點、字多所以寬）；其餘三顆邊框淡切不出來。
     // 「再玩一次」緊接在它右邊（實機 640 寬取樣：選擇目的地 223~305、再玩一次 312~341 → 右緣 + 0.034W）。
