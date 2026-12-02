@@ -48,7 +48,7 @@ export interface BotState {
   enterSrc: string;
   /** 除錯：最近一次看到首領時的巢穴判定條件（各項為「距今多少 ms」） */
   lair?: Record<string, number | boolean>;
-  /** 除錯：最近一次「首領一死就被傳走＝地圖競技場」清掉巢穴戰的時間（實機驗證用） */
+  /** 除錯：最近一次「首領一死就被傳走」的時間（實機驗證用） */
   arenaExit?: number;
   /** 除錯：時鐘是否在走（遊戲設定同步要它成立才會開始） */
   clockTicking?: boolean;
@@ -424,7 +424,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // 被當成巢穴戰，打倒後 5 秒記成打倒過 MVP → 結算頁會付 zeny 帶物品）。真巢穴打完會留在巢穴、要自己走出口
         if (mmLast && mvpFight && now() - lastBossAt <= 3000 &&
           Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX)
-          arenaExitAt = now();
+          (arenaExitAt = now()), (state.arenaExit = Math.round(arenaExitAt));
         if (mmLast && (now() - mmSeenAt < 1500 || !state.frozen) && mvpFight && now() - lastBossAt > 3000 &&
           Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX) {
           mvpFight = false;
@@ -1013,13 +1013,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 而且 HUD（HP 條 / 小地圖）還在：打首領時死掉，結算頁會把 HUD 連同首領血條一起藏起來
       // （實機：被 Beelzebub 打倒卻當成打倒 MVP，結算頁花約 100 萬 zeny 帶了 1 件）
       const hudShown = !(deps.readHp || deps.readMinimap) || t - Math.max(hpSeenAt, mmSeenAt) < 1500;
-      if (mvpFight && !vitals.boss && t - lastBossAt > 1000 && arenaExitAt >= lastBossAt - 3000) {
-        mvpFight = false;
-        lairDialog = false;
-        log?.info('minimap: 首領一死就被傳回原地圖＝地圖上的首領競技場，不是巢穴（不記打倒過 MVP）');
-        state.arenaExit = Math.round(t);
-      }
-      if (mvpFight && !vitals.boss && t - lastBossAt > 5000 && hudShown) setWon(true);
+      // 首領一死就被傳走：可能是地圖競技場（Satan Morroc），也可能是無盡模式的真巢穴（實機 Turtle General：
+      // 打倒後也立刻傳回原地圖）→ 分不出來，只是不靠「血條消失 5 秒」記打倒過 MVP；真 MVP 會跳「擊敗 MVP！」
+      // 勝利視窗照樣記下（無盡模式是第一隻 MVP 之後才有，那時早就記過）。不清巢穴戰狀態，免得巢穴裡找不到出口
+      const arenaExit = arenaExitAt >= lastBossAt - 3000;
+      if (mvpFight && !vitals.boss && t - lastBossAt > 5000 && hudShown && !arenaExit) setWon(true);
       const busy = portal || vitals.lowHp || vitals.boss || frozen || exitSeek;
       const bossSeek = sense.bossSeek.get(t);
       state.mmAge = Math.round(t - mmSeenAt);

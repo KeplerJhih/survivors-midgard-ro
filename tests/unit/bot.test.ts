@@ -2330,7 +2330,7 @@ describe('進巢穴的載入畫面', () => {
 });
 
 describe('地圖上的首領競技場（Satan Morroc）', () => {
-  it('降臨時停住時間、傳送進場，打倒後馬上傳送回原地圖 → 不是巢穴戰，不記打倒過 MVP', () => {
+  it('降臨時停住時間、傳送進場，打倒後馬上傳送回原地圖 → 不靠血條消失記打倒過 MVP（真 MVP 有勝利視窗）', () => {
     // 實機 Turtle Island：Satan Morroc 降臨倒數讓時鐘停住、角色被傳進場地（小地圖跳動）→ 被當成巢穴戰；
     // 牠一死角色立刻被傳回原地圖（真巢穴打完會留在巢穴、要自己走出口）→ 舊版 5 秒後記成打倒過 MVP
     let t = 0;
@@ -2372,7 +2372,6 @@ describe('地圖上的首領競技場（Satan Morroc）', () => {
     frozenClock = false;
     run(10000);
     expect(store.v).toBe(false);
-    expect(bot.state.activity).not.toBe('enter');
   });
 });
 
