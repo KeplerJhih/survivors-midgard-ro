@@ -28,6 +28,12 @@ describe('readHp', () => {
     expect(readHp(frame(4, [235, 77, 97]))!.low).toBe(true);
   });
 
+  it('畫面最上緣的紅色零星點（Rangrid 紅色特效）不算 HP 條（實機：y=0 讀到 2px 紅色 → 滿血長度變成 2，之後都讀成 1）', () => {
+    const f = frame(20);
+    for (let x = 10; x < 12; x++) (f.data as Uint8ClampedArray).set([235, 77, 97, 255], (0 * W + x) * 4);
+    expect(readHp(f)).toMatchObject({ fill: 20, low: false });
+  });
+
   it('HP 剩幾 % 的紅色短條（比藍條的最短長度還短）也要讀到，不能跳去讀下面的 SP 條（實機 640 寬：HP 4% 紅條 3px → 讀成 SP 滿條、不撤退）', () => {
     const W2 = 640;
     const data = new Uint8ClampedArray(W2 * H * 4);

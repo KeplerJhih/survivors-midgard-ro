@@ -25,7 +25,9 @@ export function readHp(f: Frame): HpReading | null {
   const { width: W, height: H, data } = f;
   const x1 = Math.ceil(0.22 * W);
   const y1 = Math.ceil(0.12 * H);
-  for (let y = 0; y < y1; y++) {
+  // 最上緣幾列是畫面邊緣（不會有 HP 條）：Rangrid 等紅色全螢幕特效會在這裡留下零星紅點，
+  // 紅色 2px 就算的規則會把它當成 HP 條（實機：y=0 讀到 2px → 滿血長度變 2）
+  for (let y = Math.ceil(0.015 * H); y < y1; y++) {
     let best: { start: number; end: number; red: boolean } | null = null;
     let runStart = -1;
     let runRed = false;
