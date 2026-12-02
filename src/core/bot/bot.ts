@@ -137,6 +137,8 @@ const GAME_RUNNING_MS = 2000;
 const LAIR_NO_WINDOW_MS = 5000;
 /** 時鐘停住＋首領血條連續這麼久＝巢穴戰（原地圖寶箱視窗的停住很短） */
 const LAIR_BOSS_MS = 8000;
+/** 傳送（進巢穴）後這段時間內的時鐘變化視為載入畫面，不算時鐘在走 */
+const LOADING_TICK_MS = 1500;
 /** 勝利後看不到出口：沿最後方向走多久、原地等到多久才交回一般走位 */
 const SCREEN_GIVE_UP_TAPS = 12;
 const SCREEN_MUTE_MS = 20000;
@@ -1040,7 +1042,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // 或「時鐘停住＋首領血條」已連續 8 秒以上（原地圖寶箱視窗造成的停住，視窗一關時鐘就走；
         // 實機：載入畫面讓時鐘判定出一次「跳動」→ 傳送早於它 → 打贏也沒記到打倒過 MVP）
         if (frozenBossSince === null) frozenBossSince = t;
-        const enteredLair = t - mmSeenAt > 3000 || lairJumpAt >= clock.changedAt || t - frozenBossSince >= LAIR_BOSS_MS;
+        // 傳送後 LOADING_TICK_MS 內的時鐘「跳動」是載入畫面造成的（實機 Byalan Island Kraken：傳送後 0.7 秒判定出跳動，
+        // Kraken 3 秒就被打倒、8 秒條件也來不及 → 沒記到打倒過 MVP）
+        const enteredLair =
+          t - mmSeenAt > 3000 || lairJumpAt >= clock.changedAt - LOADING_TICK_MS || t - frozenBossSince >= LAIR_BOSS_MS;
         // 除錯：巢穴判定當下的各項條件（實機：Mistress 巢穴打贏後多次沒判定成巢穴、卡在原地；原因未明）
         state.lair = {
           at: Math.round(t),
