@@ -119,6 +119,20 @@ describe('findIndicators', () => {
     expect(Math.abs(p!.y - (cy - H / 2) / H)).toBeLessThan(0.03);
   });
 
+  it('亮地板上的深色圓形陰影（外框內側也是暗的）＋下方白色亮點 → 不算（實機：假圓盤讓入口方向左右亂跳）', () => {
+    const f = frame([]);
+    const cx = 0.3 * W, cy = 60;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const r = Math.hypot(x - cx, y - cy);
+        // 外圈深（亮度 < 70）、內側偏暗（70~90，不算深色連通塊）：陰影 / 樹洞
+        if (r <= 7 && r >= 5.5) (f.data as Uint8ClampedArray).set([40, 55, 40, 255], (y * W + x) * 4);
+        else if (r < 5.5) (f.data as Uint8ClampedArray).set([75, 85, 70, 255], (y * W + x) * 4);
+      }
+    for (let y = 71; y <= 73; y++) for (let x = Math.round(cx) - 2; x <= Math.round(cx) + 2; x++) (f.data as Uint8ClampedArray).set([255, 255, 255, 255], (y * W + x) * 4);
+    expect(findIndicators(f)).toEqual([]);
+  });
+
   it('同樣的圓盤下方沒有白字（樹影）→ 不算', () => {
     expect(findIndicators(frame([{ cx: 100, cy: 70, d: 9, icon: [230, 170, 200] }]))).toEqual([]);
   });

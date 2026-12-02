@@ -214,6 +214,8 @@ function discsOnDarkBackground(f: Frame): Indicator[] {
           let outside = 0;
           let ringDark = 0;
           let outsideBright = 0;
+          let innerDark = 0;
+          const ri = r - 0.01 * H;
           for (let k = 0; k < N; k++) {
             const a = (2 * Math.PI * k) / N;
             const lr = L(cx + r * Math.cos(a), cy + r * Math.sin(a));
@@ -222,10 +224,13 @@ function discsOnDarkBackground(f: Frame): Indicator[] {
             if (ringLike(lo)) outside++;
             if (lr < 90) ringDark++;
             if (lo >= 90) outsideBright++;
+            if (L(cx + ri * Math.cos(a), cy + ri * Math.sin(a)) < 90) innerDark++;
           }
           // 亮地板上的頭像圓盤（實機 Turtle Island）：一圈深色外框（亮度 40~80）、外面是亮地板、裡面整個是亮色頭像
           // → 深色連通塊只有細環被上面的判斷丟掉；外框明顯比外側暗就算（門檻較高：頭像本身的白色亮點也會被當成數字往上找）
-          if (ringDark / N >= 0.75 && outsideBright / N >= 0.6) {
+          // 外框內側是亮色頭像（實機真圓盤：內圈偏暗 34~41%）；地上的陰影 / 樹洞外框內側也是暗的（實機誤判 53~66%，
+          // 入口指示在左右兩個假圓盤間跳來跳去，找入口卡了好幾分鐘）
+          if (ringDark / N >= 0.75 && outsideBright / N >= 0.6 && innerDark / N <= 0.47) {
             const score = ringDark / N;
             if (!best || score > best.score) best = { cx, cy, d, score };
             continue;
