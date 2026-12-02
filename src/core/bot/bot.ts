@@ -436,6 +436,14 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // （實機：原地圖有首領血條一直出現，「首領消失 30 秒」條件遲遲不成立，回地圖後還追著指示器 2~3 分鐘不打怪）
         // 出口後跳出勝利選擇視窗 → 小地圖中斷一段時間（實機：回地圖後又找了 70 秒出口）；
         // 中斷較久時要時鐘已恢復（不在巢穴）才算，避免巢穴裡讀數中斷又走了一段被當成換地圖
+        // 巢穴戰中首領血條消失 2 秒以上後被傳走＝打倒後走了出口 / 路線傳送門（巢穴只有打倒 MVP 後才出得去）→ 記下打倒過。
+        // 實機：打倒 Turtle General 約 3 秒就進 Niflheim、Rangrid 血條接著出現，路線傳送門名稱沒認到 →
+        //「血條消失 5 秒」不成立，打倒過 MVP 沒記到。誤記（地圖上的 Satan Morroc）由結算頁標價擋住付錢
+        if (mmLast && now() - mmSeenAt < 1500 && mvpFight && now() - lastBossAt > 2000 && !wonMvpThisRun &&
+          Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX) {
+          log?.info('minimap: 首領血條消失後被傳走＝已打倒 MVP');
+          setWon(true);
+        }
         if (mmLast && (now() - mmSeenAt < 1500 || !state.frozen) && mvpFight && now() - lastBossAt > 3000 &&
           Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX) {
           mvpFight = false;
