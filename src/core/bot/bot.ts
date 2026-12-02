@@ -840,7 +840,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           keepForfeit = true;
         }
         const keepStep = act.kind === 'result' && wonMvpThisRun && !act.keepPaid && keepTaken < KEEP_FREE ? nextKeep(act) : null;
-        if (act.kind === 'result' && !keepStep && state.holdAtResult) {
+        // 還有免費件數沒帶時不停（實機：帶 1 件後下一張只切出已存入那格 → 馬上停住，剩 2 件沒帶）；
+        // 照常點離開 → 「不存放就離開？」退回再帶，真的要「仍要離開」時才停（見下面 holdBack）
+        const nothingToKeep = !wonMvpThisRun || !!act.keepPaid || keepForfeit || storageFull || keepTaken >= KEEP_FREE;
+        if (act.kind === 'result' && !keepStep && nothingToKeep && state.holdAtResult) {
           if (!state.heldAtResult) log?.info('result: 帶完了，停在結算頁（holdAtResult）');
           state.heldAtResult = true;
           return;
@@ -882,7 +885,13 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           const back = bounced && act.alt ? (act.alt.x < act.x ? act.alt : act) : act;
           // 仍要離開＝右邊那顆（[重新選擇][仍要離開]，ui/menus.gd _end_leave）
           const leave = act.alt && act.alt.x > act.x ? act.alt : act;
-          const target = leaveAnyway ? leave : back;
+          // 要轉生（holdAtResult）：不點「仍要離開」，點「重新選擇」回結算頁停住
+          const holdBack = leaveAnyway && !!state.holdAtResult && !!act.alt;
+          if (holdBack) {
+            if (!state.heldAtResult) log?.info('result: 帶不了更多，回結算頁停住（holdAtResult）');
+            state.heldAtResult = true;
+          }
+          const target = holdBack ? (act.alt!.x < act.x ? act.alt! : act) : leaveAnyway ? leave : back;
           log?.info('screen: 點擊', act, target === act ? '' : '（仍要離開）');
           void pointer.tap(target.x, target.y);
           // 點了結算頁的按鈕不代表離開：沒帶滿 3 件會跳「不存放就離開？」、Enter 退回結算頁

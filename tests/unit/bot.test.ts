@@ -1587,6 +1587,39 @@ describe('結算頁停住（holdAtResult）', () => {
     expect(taps).not.toContain('0.47,0.93');
     expect(bot.state.heldAtResult).toBe(true);
   });
+  it('打倒過 MVP、只切得出 1 格：帶 1 件後不馬上停；照常離開被退回 3 次後點「重新選擇」停住，不點「仍要離開」', () => {
+    // 實機：帶 1 件（Diabolus Boots）後下一張只切出已存入那格 → 舊版馬上停住，剩 2 件沒帶
+    let t = 0;
+    const taps: string[] = [];
+    const store = { v: true };
+    let phase: 'result' | 'dialog' = 'result';
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () =>
+          phase === 'result'
+            ? { kind: 'result', x: 0.47, y: 0.93, keep: [{ x: 0.48, y: 0.8, w: 0.033 }], keepTabs: [{ x: 0.45, y: 0.69, pressed: true }] }
+            : { kind: 'dialog', x: 0.6, y: 0.55, alt: { x: 0.4, y: 0.55 } },
+        pointer: {
+          tap: async (x, y) => {
+            taps.push(`${x},${y}`);
+            if (x === 0.47 && y === 0.93) phase = 'dialog';
+            else if (phase === 'dialog') phase = 'result';
+          },
+        },
+      },
+    );
+    bot.holdAtResult(true);
+    for (; t < 300000 && !bot.state.heldAtResult; t += 250) bot.tick();
+    expect(taps.filter((p) => p === '0.48,0.8').length).toBe(1);
+    expect(taps).toContain('0.47,0.93'); // 有試著離開（被退回再帶）
+    expect(taps).not.toContain('0.6,0.55'); // 沒點「仍要離開」
+    expect(bot.state.heldAtResult).toBe(true);
+  });
   it('沒打倒 MVP：一進結算頁就停住', () => {
     const { taps, bot } = run(false);
     expect(taps).toEqual([]);
