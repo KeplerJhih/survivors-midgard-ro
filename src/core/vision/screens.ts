@@ -39,6 +39,8 @@ export interface ScreenAction {
   keep?: { x: number; y: number; w?: number }[];
   /** 物品格上方的稀有度分頁（由左到右：傳說、紫色、其餘；停用的切不出來），pressed＝目前分頁 */
   keepTabs?: { x: number; y: number; pressed: boolean }[];
+  /** 物品格標價是紫色 zeny（沒打倒 MVP、帶回要付錢）→ 不帶 */
+  keepPaid?: true;
   /** 兩顆按鈕的確認框：另一顆（倉庫已滿時「不存放就離開？」要點的「仍要離開」） */
   alt?: { x: number; y: number };
   /** 升級視窗：要點的是底部未勾的［隨機選擇］（不是卡片） */

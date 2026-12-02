@@ -95,7 +95,29 @@ export function decideByLayout(
     const fineTabs = keepTabs(parseLayout(f, { edge: 12 }), found);
     if (fineTabs.some((t) => t.pressed)) tabs = fineTabs;
   }
-  return { ...act, keep, keepTabs: tabs };
+  const paid = keepPaid(f, found);
+  return { ...act, keep, keepTabs: tabs, ...(paid ? { keepPaid: true } : {}) };
+}
+
+/**
+ * 物品格下方的價格標籤：沒打倒 MVP 時是紫色的「921,230 z」（要付 zeny 才能帶回），打倒時是橘色的「免費 / 已存入」。
+ * 實機 640 寬取樣：紫字 (195,150,216)、(178,120,204)，每格每列約 12 點；橘字 (223,135,59)、(237,191,153)。
+ * 「打倒過 MVP」被誤判時（實機：地圖上的 Satan Morroc 出場也會停住時間，被當成巢穴戰）就靠這個不付錢帶
+ */
+function keepPaid(f: Frame, keep: { x: number; y: number }[]): boolean {
+  const { width: W, height: H, data } = f;
+  let purple = 0;
+  let orange = 0;
+  for (const k of keep.slice(0, 4)) {
+    for (let y = Math.round((k.y + 0.005) * H); y <= Math.min(H - 1, Math.round((k.y + 0.06) * H)); y++)
+      for (let x = Math.max(0, Math.round((k.x - 0.016) * W)); x <= Math.min(W - 1, Math.round((k.x + 0.016) * W)); x++) {
+        const i = (y * W + x) * 4;
+        const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
+        if (b > g + 30 && r > g + 20) purple++;
+        else if (r > g + 40 && g > b + 10 && r > 150) orange++;
+      }
+  }
+  return purple >= 10 && purple > 3 * orange;
 }
 
 /** 大面板（面積 ≥ 15%）左緣外 3% 內，有一條直立選單列：一整塊窄高條（寬高比 ≤ 0.4），或 ≥ 4 個對齊的小圖示格直排 */

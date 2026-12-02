@@ -752,7 +752,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         }
         resultSeenAt = t;
       }
-      const keepPending = act?.kind === 'result' && wonMvpThisRun && keepTaken < KEEP_FREE;
+      const keepPending = act?.kind === 'result' && wonMvpThisRun && !act.keepPaid && keepTaken < KEEP_FREE;
       const keepEarly = keepPending && resultFirstAt !== null && t - resultFirstAt < RESULT_SETTLE_MS;
       // 實機 Bio Laboratory：紫色兩排，第一張切出下排 17 格、之後切出上排 7 格 → 被當成「格數變少」等了約 52 秒
       const keepRow = act?.kind === 'result' && act.keep?.length ? Math.round(act.keep[0]!.y * 50) : -1;
@@ -821,7 +821,12 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // 只顯示目前稀有度分頁（傳說 > 紫色 > 其餘，預設停在最高的）；這頁不足 3 件 → 切到右邊下一頁繼續
         // 倉庫已滿：點取消後不再帶（再帶也只會一直跳替換視窗）
         if (act.kind === 'storage-full') (keepTaken = KEEP_FREE), (storageFull = true);
-        const keepStep = act.kind === 'result' && wonMvpThisRun && keepTaken < KEEP_FREE ? nextKeep(act) : null;
+        // 物品標價是紫色 zeny＝這局其實沒打倒 MVP（「打倒過 MVP」被誤判）→ 不帶、直接離開，絕不付錢
+        if (act.kind === 'result' && act.keepPaid && wonMvpThisRun && !keepForfeit) {
+          log?.warn('result: 物品要付 zeny（沒打倒 MVP），不帶');
+          keepForfeit = true;
+        }
+        const keepStep = act.kind === 'result' && wonMvpThisRun && !act.keepPaid && keepTaken < KEEP_FREE ? nextKeep(act) : null;
         state.acts = [
           ...state.acts.slice(-9),
           {

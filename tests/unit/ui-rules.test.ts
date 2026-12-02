@@ -368,6 +368,28 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a.keep?.length).toBe(2);
   });
 
+  it('物品格下方標價是紫色 zeny（沒打倒 MVP）→ keepPaid；橘色「免費」→ 不標（實機 Turtle Island 兩種結算頁的標籤顏色）', () => {
+    const FOCUS: RGB = [77, 107, 199];
+    const P: RGB = [247, 247, 247];
+    const page = (label: RGB) =>
+      draw(GRASS, [
+        { x0: 0.161, y0: 0.014, x1: 0.839, y1: 0.986, fill: P, border: [150, 155, 170] },
+        { x0: 0.464, y0: 0.8, x1: 0.495, y1: 0.887, fill: P, border: [200, 200, 205] },
+        { x0: 0.505, y0: 0.8, x1: 0.536, y1: 0.887, fill: P, border: [200, 200, 205] },
+        { x0: 0.468, y0: 0.862, x1: 0.491, y1: 0.874, fill: label, border: label },
+        { x0: 0.509, y0: 0.862, x1: 0.532, y1: 0.874, fill: label, border: label },
+        { x0: 0.345, y0: 0.912, x1: 0.48, y1: 0.97, fill: FOCUS, border: FOCUS },
+        { x0: 0.353, y0: 0.924, x1: 0.475, y1: 0.959, fill: BTN, border: BTN },
+      ], 291);
+    const paid = decideByLayout(page([195, 150, 216]), parseLayout(page([195, 150, 216])))!;
+    expect(paid.kind).toBe('result');
+    expect(paid.keep?.length).toBeGreaterThan(0);
+    expect(paid.keepPaid).toBe(true);
+    const free = decideByLayout(page([223, 135, 59]), parseLayout(page([223, 135, 59])))!;
+    expect(free.keep?.length).toBeGreaterThan(0);
+    expect(free.keepPaid).toBeUndefined();
+  });
+
   it('只切出 1 格、左邊還有一格物品圖示（格子沒切出來）→ 用格寬推格距往左補（實機：評分最高的左格沒帶）', () => {
     const FOCUS: RGB = [77, 107, 199];
     const P: RGB = [247, 247, 247];
