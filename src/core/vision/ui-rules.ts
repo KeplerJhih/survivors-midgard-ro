@@ -138,7 +138,7 @@ function storagePicker(regions: Region[], aspect: number): { x: number; y: numbe
  * 物品格常有一部分切不出來（相鄰格、角標黏在一起；實機 17 格只切出中間 5 格 → 點到中間、評分最高的左邊幾格沒帶）。
  * 用切出的格距往左一格一格推：那格的亮度起伏夠大（有物品圖示）就補上，碰到平坦的面板底色就停。
  */
-function extendKeepLeft(f: Frame, keep: { x: number; y: number; w?: number }[], minX: number): { x: number; y: number }[] {
+function extendKeepLeft(f: Frame, keep: { x: number; y: number; w?: number }[], minX: number): { x: number; y: number; w?: number }[] {
   // 只切出 1 格：格距用格寬推（約 1.25 倍）。實機 Cursed Abbey 傳說 2 件：左格和上方篩選列黏成一塊、只切出右格
   // → 原本直接放棄往左補，評分最高的左格沒帶
   if (keep.length < 2 && !keep[0]?.w) return keep;

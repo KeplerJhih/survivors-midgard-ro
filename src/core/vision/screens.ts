@@ -35,7 +35,8 @@ export interface ScreenAction {
   x: number;
   y: number;
   /** 結算頁「帶回 Kafra 倉庫」物品格（由左到右、已排除倉庫已有的），破關時免費帶 3 件 */
-  keep?: { x: number; y: number }[];
+  /** w＝格寬（切出來的格子才有；往左補的格子沒有） */
+  keep?: { x: number; y: number; w?: number }[];
   /** 物品格上方的稀有度分頁（由左到右：傳說、紫色、其餘；停用的切不出來），pressed＝目前分頁 */
   keepTabs?: { x: number; y: number; pressed: boolean }[];
   /** 兩顆按鈕的確認框：另一顆（倉庫已滿時「不存放就離開？」要點的「仍要離開」） */

@@ -1527,6 +1527,41 @@ describe('帶回物品：分頁「按下」判斷閃爍', () => {
   });
 });
 
+describe('帶回物品：同一格位置在取樣間偏移', () => {
+  it('第一下點在格子左半（0.447）、下一張切出的同一格中心在 0.465 → 不能當成另一格再點（再點＝取消存入）', () => {
+    // 實機 Turtle Island 結算頁（傳說 3 件，格寬約 0.033、間距約 0.04）：先點 0.447 存入第 1 格，
+    // 下一張切出 0.465 / 0.502 / 0.54 → 0.465 與 0.447 差 0.018 > 舊門檻 0.015 → 又點第 1 格把它取消，只帶回 1 件
+    let t = 0;
+    let n = 0;
+    const taps: string[] = [];
+    const store = { v: true };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => {
+          n++;
+          const xs = taps.length === 0 ? [0.447, 0.502] : [0.465, 0.502, 0.54];
+          return {
+            kind: 'result',
+            x: 0.47,
+            y: 0.93,
+            keep: xs.map((x) => ({ x, y: 0.83, w: 0.033 })),
+            keepTabs: [{ x: 0.45, y: 0.75, pressed: true }],
+          };
+        },
+        pointer: { tap: async (x) => void taps.push(`${x}`) },
+      },
+    );
+    for (; t < 40000; t += 250) bot.tick();
+    const items = taps.filter((x) => Number(x) > 0.4 && Number(x) < 0.6 && x !== '0.5' && x !== '0.47');
+    expect(items.slice(0, 3)).toEqual(['0.447', '0.502', '0.54']);
+  });
+});
+
 describe('帶回物品：切分頁沒成功', () => {
   it('點了分頁、頁面沒換（點到灰掉的分頁）→ 不再點同一頁已帶的格子（再點＝取消存入）', () => {
     // 實機：傳說頁 1 件帶完，分頁只認出 [傳說][其餘(0)]，點了灰掉的「其餘」沒反應 → 又點傳說那格，傳說裝被取消
