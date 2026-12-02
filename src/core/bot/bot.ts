@@ -32,6 +32,8 @@ export interface BotState {
   frozen: boolean;
   /** 最近讀到的 HP 比例（-1 表示讀不到） */
   hp: number;
+  /** 除錯：最近一次 HP 條讀數（填滿長度、所在列；實機查「低血量讀成滿血」用） */
+  hpRaw?: { fill: number; y: number; low: boolean } | null;
   dodges: number;
   /** 最近一次處理的畫面 */
   lastScreen: string;
@@ -391,7 +393,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     vitals: throttle(
       INTERVAL.hp,
       () => {
-        const hp = deps.readHp ? hpTracker.update(deps.readHp()) : null;
+        const raw = deps.readHp ? deps.readHp() : null;
+        state.hpRaw = raw ? { fill: raw.fill, y: Math.round((raw.y ?? -1) * 1000) / 1000, low: raw.low } : null;
+        const hp = deps.readHp ? hpTracker.update(raw) : null;
         state.hp = hp ? Math.round(hp.ratio * 100) / 100 : -1;
         // 遲滯：低於門檻進入撤退，回到門檻 +0.2 才解除（實機：無盡模式後期 HP 0.5 → 0 只要 2~3 秒，
         // 門檻 0.35 進撤退時已來不及）；讀不到時沿用
