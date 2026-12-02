@@ -48,6 +48,8 @@ export interface BotState {
   enterSrc: string;
   /** 除錯：最近一次看到首領時的巢穴判定條件（各項為「距今多少 ms」） */
   lair?: Record<string, number | boolean>;
+  /** 除錯：最近一次「首領一死就被傳走＝地圖競技場」清掉巢穴戰的時間（實機驗證用） */
+  arenaExit?: number;
   /** 除錯：時鐘是否在走（遊戲設定同步要它成立才會開始） */
   clockTicking?: boolean;
   /**
@@ -1015,6 +1017,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         mvpFight = false;
         lairDialog = false;
         log?.info('minimap: 首領一死就被傳回原地圖＝地圖上的首領競技場，不是巢穴（不記打倒過 MVP）');
+        state.arenaExit = Math.round(t);
       }
       if (mvpFight && !vitals.boss && t - lastBossAt > 5000 && hudShown) setWon(true);
       const busy = portal || vitals.lowHp || vitals.boss || frozen || exitSeek;
