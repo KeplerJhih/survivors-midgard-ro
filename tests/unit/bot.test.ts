@@ -2636,6 +2636,47 @@ describe('打倒 MVP 後沒看到路線傳送門名稱就被傳走', () => {
   });
 });
 
+describe('巢穴戰中被首領技能拉走', () => {
+  it('首領血條一直在、小地圖位置跳一下（技能拉人，沒有載入畫面）→ 不記打倒過 MVP（實機 Ant Hell Maya 45% 時就記成打倒過）', () => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let bar = 0;
+    let p = { x: 40, y: 40 };
+    const store = { v: false };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        bossBar: () => bar,
+        approachExit: () => ['up'],
+        readMinimap: () => ({ player: { ...p }, boss: null }),
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(4000);
+    frozenClock = true;
+    run(4000);
+    p = { x: 10, y: 70 };
+    run(2000);
+    bar = 0.004;
+    for (let i = 0; i < 10; i++) (bar -= 0.0001), run(500);
+    p = { x: 60, y: 20 }; // 被拉走
+    for (let i = 0; i < 10; i++) (bar -= 0.0001), run(500);
+    expect(store.v).toBe(false);
+  });
+});
+
 describe('打倒 MVP 後被傳走，中間有載入畫面', () => {
   it('小地圖中斷 2 秒（載入畫面）後出現在別處、下一隻首領血條接著出現 → 仍記下打倒過 MVP（實機 Turtle General → Valhalla，時間一直停著）', () => {
     let t = 0;

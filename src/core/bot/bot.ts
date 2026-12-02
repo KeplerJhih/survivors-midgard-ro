@@ -448,7 +448,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // 「被傳走前最後一次看到小地圖時，首領已消失 2 秒」：傳送會經過載入畫面（小地圖中斷 1~3 秒），
         // 不能要求剛看過小地圖（實機 Turtle General → Valhalla：中斷後一出現 Rangrid 血條就來了）
         // 下一隻首領（Rangrid）的血條可能在同一刻先被讀到 → 用中斷前那隻最後出現的時間
-        const bossBefore = lastBossAt > mmSeenAt ? prevBossAt : lastBossAt;
+        // 只有小地圖中斷過（載入畫面）才這樣換算：沒中斷時首領血條本來就在，上次讀小地圖後又看到首領很正常，
+        // 不能拿更早的時間（實機 Ant Hell：Maya 45% 時技能把人拉走，被當成打倒後傳走）
+        const loadingGap = now() - mmSeenAt >= 1000;
+        const bossBefore = loadingGap && lastBossAt > mmSeenAt ? prevBossAt : lastBossAt;
         if (mmLast && mvpFight && mmSeenAt - bossBefore > 2000 && !wonMvpThisRun &&
           Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX) {
           log?.info('minimap: 首領血條消失後被傳走＝已打倒 MVP');
