@@ -2509,6 +2509,56 @@ describe('進巢穴的載入畫面', () => {
   });
 });
 
+describe('打倒 MVP 後馬上走因果路線傳送門', () => {
+  it('首領血條消失不到 5 秒就進 Niflheim（下一隻首領血條出現）→ 看到路線傳送門就記下打倒過 MVP（實機 Turtle General → Rangrid）', () => {
+    // 路線傳送門（Niflheim / Valhalla）只在打倒 MVP 後出現（mvp_raid.gd offer_exits）。實機：打倒後 3 秒就走進紅門，
+    // Rangrid 血條接著出現 →「血條消失 5 秒」一直不成立，打倒過 MVP 沒記到（打 Rangrid 時死掉＝結算頁不免費帶）
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let bar = 0;
+    let route = false;
+    let p = { x: 40, y: 40 };
+    const store = { v: false };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, karmaRoute: 'niflheim' },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        bossBar: () => bar,
+        approachExit: () => ['up'],
+        routeLabel: () => (route ? { x: 0.1, y: -0.1 } : null),
+        readMinimap: () => ({ player: { ...p }, boss: null }),
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(4000);
+    frozenClock = true;
+    run(4000);
+    p = { x: 10, y: 70 }; // 走進巢穴
+    run(2000);
+    bar = 0.003;
+    for (let i = 0; i < 10; i++) (bar -= 0.0001), run(500);
+    bar = 0; // 打倒
+    route = true;
+    run(3000);
+    route = false;
+    p = { x: 60, y: 20 }; // 進 Niflheim
+    bar = 0.004; // Rangrid
+    for (let i = 0; i < 20; i++) (bar -= 0.0001), run(500);
+    expect(store.v).toBe(true);
+  });
+});
+
 describe('巢穴判斷：亮地板偶發的單張誤判視窗', () => {
   it('每 3 秒短暫誤認一次視窗（沒點）→ 不影響巢穴判定，打完照樣記下打倒過 MVP', () => {
     // 實機 Rachel Sanctuary：亮地板每幾秒被誤認一次（城鎮選單 / 對話框，只出現一張、沒點），

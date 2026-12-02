@@ -530,6 +530,12 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     if (config.karmaRoute === 'off') return null;
     const k = sense.kportal.get(t);
     if (k) {
+      // 路線傳送門只在打倒 MVP 後出現（mvp_raid.gd offer_exits）→ 看到就是打倒過。
+      // 實機：打倒 Turtle General 3 秒就走進 Niflheim，Rangrid 血條接著出現 →「血條消失 5 秒」一直不成立、沒記到
+      if (!wonMvpThisRun) {
+        log?.info('route: 看到路線傳送門＝已打倒 MVP');
+        setWon(true);
+      }
       lastK = { dirs: k, at: t };
       return k;
     }
