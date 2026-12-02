@@ -30,6 +30,13 @@ describe('readHp', () => {
 });
 
 describe('createHpTracker', () => {
+  it('HP 條暫時抓不到（讀到下方 SP 條）重新學列後，滿血長度不能重算：所有條等長（實機 Rangrid：HP 18% 讀成 1、不撤退而陣亡）', () => {
+    const t = createHpTracker();
+    t.update({ fill: 50, low: false, y: 0.04 });
+    t.update({ fill: 30, low: false, y: 0.04 }); // 0.6，高於「見底」門檻
+    for (let i = 0; i < 8; i++) t.update({ fill: 40, low: false, y: 0.1 }); // HP 條一時切不出來，讀到 SP 條
+    expect(t.update({ fill: 9, low: true, y: 0.04 })?.ratio).toBeCloseTo(0.18, 2);
+  });
   it('血很低時 HP 條消失、讀到下方的條 → 當成見底，不重新學 HP 列', () => {
     const t = createHpTracker();
     t.update({ fill: 40, low: false, y: 0.04 });

@@ -61,6 +61,8 @@ export function createHpTracker(): HpTracker {
   let hpY = Infinity;
   let misses = 0;
   let last = 1;
+  /** 重新學列前的 HP 列與滿血長度：HP 條只是暫時切不出來時，回到原列就還原（不重算滿血長度） */
+  let lost: { y: number; full: number } | null = null;
   return {
     update(r) {
       if (!r) return null;
@@ -73,10 +75,18 @@ export function createHpTracker(): HpTracker {
           if (last < 0.35 && ++misses < 20) return { ratio: 0, low: true };
           // 連續多次都在下面＝記住的 HP 列是錯的（被上方其他藍色撐高）→ 重新學
           if (++misses < 6) return null;
+          if (hpY !== Infinity && full) lost = { y: hpY, full };
           hpY = Infinity;
           full = 0;
         }
         misses = 0;
+        // 原本的 HP 列又出現＝剛才只是 HP 條太短 / 被特效蓋住切不出來 → 還原滿血長度。
+        // 實機：Rangrid 一擊 HP 掉到 18%、短紅條切不出來 → 讀到 SP 條 6 次重學，17px 的 HP 條被當成滿血（讀成 1），不撤退而陣亡
+        if (lost && Math.abs(r.y - lost.y) <= 0.012) {
+          hpY = lost.y;
+          full = lost.full;
+          lost = null;
+        }
         // 找到更上面的列＝先前抓到的是下面的條（例如重新載入後第一筆就是經驗條）→ 滿血長度重算
         if (r.y < hpY - 0.012) full = 0;
         hpY = Math.min(hpY, r.y);
