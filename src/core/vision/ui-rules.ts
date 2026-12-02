@@ -100,24 +100,32 @@ export function decideByLayout(
 }
 
 /**
- * 物品格下方的價格標籤：沒打倒 MVP 時是紫色的「921,230 z」（要付 zeny 才能帶回），打倒時是橘色的「免費 / 已存入」。
- * 實機 640 寬取樣：紫字 (195,150,216)、(178,120,204)，每格每列約 12 點；橘字 (223,135,59)、(237,191,153)。
+ * 物品格下方的價格標籤：沒打倒 MVP 時是「921,230 z」（要付 zeny 才能帶回），打倒時是「免費 / 已存入」。
+ * 標籤顏色跟著稀有度分頁（紫色分頁兩種都是紫字），不能看顏色 → 看字寬：價格約 9 個字、幾乎和格子一樣寬
+ * （實機 640 寬取樣：一列 12~14 點紫字），「免費」只有 2 個字（一列最多 7~8 點）。
  * 「打倒過 MVP」被誤判時（實機：地圖上的 Satan Morroc 出場也會停住時間，被當成巢穴戰）就靠這個不付錢帶
  */
 function keepPaid(f: Frame, keep: { x: number; y: number }[]): boolean {
   const { width: W, height: H, data } = f;
-  let purple = 0;
-  let orange = 0;
-  for (const k of keep.slice(0, 4)) {
-    for (let y = Math.round((k.y + 0.005) * H); y <= Math.min(H - 1, Math.round((k.y + 0.06) * H)); y++)
-      for (let x = Math.max(0, Math.round((k.x - 0.016) * W)); x <= Math.min(W - 1, Math.round((k.x + 0.016) * W)); x++) {
+  const tiles = keep.slice(0, 4);
+  let wide = 0;
+  for (const k of tiles) {
+    let best = 0;
+    const x0 = Math.max(0, Math.round((k.x - 0.016) * W)), x1 = Math.min(W - 1, Math.round((k.x + 0.016) * W));
+    for (let y = Math.round((k.y + 0.005) * H); y <= Math.min(H - 1, Math.round((k.y + 0.06) * H)); y++) {
+      let n = 0;
+      for (let x = x0; x <= x1; x++) {
         const i = (y * W + x) * 4;
         const r = data[i]!, g = data[i + 1]!, b = data[i + 2]!;
-        if (b > g + 30 && r > g + 20) purple++;
-        else if (r > g + 40 && g > b + 10 && r > 150) orange++;
+        // 有顏色的字（紫 / 橘 / 金…），排除灰白底與黑框
+        if (Math.max(r, g, b) - Math.min(r, g, b) > 40 && Math.max(r, g, b) > 120) n++;
       }
+      // 整列幾乎塗滿＝格子的彩色底框（紫色分頁的格子框也是紫的），不是字
+      if (n < x1 - x0 - 1) best = Math.max(best, n);
+    }
+    if (best >= 11) wide++;
   }
-  return purple >= 10 && purple > 3 * orange;
+  return tiles.length > 0 && wide * 2 >= tiles.length;
 }
 
 /** 大面板（面積 ≥ 15%）左緣外 3% 內，有一條直立選單列：一整塊窄高條（寬高比 ≤ 0.4），或 ≥ 4 個對齊的小圖示格直排 */
