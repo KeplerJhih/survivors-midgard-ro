@@ -2329,6 +2329,53 @@ describe('進巢穴的載入畫面', () => {
   });
 });
 
+describe('地圖上的首領競技場（Satan Morroc）', () => {
+  it('降臨時停住時間、傳送進場，打倒後馬上傳送回原地圖 → 不是巢穴戰，不記打倒過 MVP', () => {
+    // 實機 Turtle Island：Satan Morroc 降臨倒數讓時鐘停住、角色被傳進場地（小地圖跳動）→ 被當成巢穴戰；
+    // 牠一死角色立刻被傳回原地圖（真巢穴打完會留在巢穴、要自己走出口）→ 舊版 5 秒後記成打倒過 MVP
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let bar = 0;
+    let p = { x: 40, y: 40 };
+    const store = { v: false };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        bossBar: () => bar,
+        approachExit: () => ['up'],
+        readMinimap: () => ({ player: { ...p }, boss: null }),
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 250) (t += 250), bot.tick();
+    };
+    run(4000);
+    frozenClock = true; // 降臨倒數
+    run(6000);
+    p = { x: 10, y: 70 }; // 傳進場地
+    run(1000);
+    bar = 0.003;
+    for (let i = 0; i < 20; i++) (bar -= 0.0001), run(500);
+    p = { x: 60, y: 20 }; // 打倒 → 立刻傳回原地圖
+    run(250);
+    bar = 0;
+    frozenClock = false;
+    run(10000);
+    expect(store.v).toBe(false);
+    expect(bot.state.activity).not.toBe('enter');
+  });
+});
+
 describe('巢穴判斷：亮地板偶發的單張誤判視窗', () => {
   it('每 3 秒短暫誤認一次視窗（沒點）→ 不影響巢穴判定，打完照樣記下打倒過 MVP', () => {
     // 實機 Rachel Sanctuary：亮地板每幾秒被誤認一次（城鎮選單 / 對話框，只出現一張、沒點），

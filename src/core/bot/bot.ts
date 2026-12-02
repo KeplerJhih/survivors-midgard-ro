@@ -203,6 +203,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let lastBossAt = -Infinity;
   /** 時鐘停住期間小地圖位置跳動（走進巢穴＝傳送）的時間 */
   let lairJumpAt = -Infinity;
+  // 巢穴戰中、首領血條還在（或剛消失）時被傳送＝地圖上的首領競技場打完被傳回原地圖（Satan Morroc），不是巢穴
+  let arenaExitAt = -Infinity;
   let frozenBossSince: number | null = null;
   /** 目前這個視窗已點過幾次（視窗消失即歸零） */
   let windowTaps = 0;
@@ -416,6 +418,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // （實機：原地圖有首領血條一直出現，「首領消失 30 秒」條件遲遲不成立，回地圖後還追著指示器 2~3 分鐘不打怪）
         // 出口後跳出勝利選擇視窗 → 小地圖中斷一段時間（實機：回地圖後又找了 70 秒出口）；
         // 中斷較久時要時鐘已恢復（不在巢穴）才算，避免巢穴裡讀數中斷又走了一段被當成換地圖
+        // 首領一死就被傳走＝地圖上的首領競技場（實機 Turtle Island 的 Satan Morroc：降臨時停住時間、傳進場地 →
+        // 被當成巢穴戰，打倒後 5 秒記成打倒過 MVP → 結算頁會付 zeny 帶物品）。真巢穴打完會留在巢穴、要自己走出口
+        if (mmLast && mvpFight && now() - lastBossAt <= 3000 &&
+          Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX)
+          arenaExitAt = now();
         if (mmLast && (now() - mmSeenAt < 1500 || !state.frozen) && mvpFight && now() - lastBossAt > 3000 &&
           Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX) {
           mvpFight = false;
@@ -1004,6 +1011,11 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 而且 HUD（HP 條 / 小地圖）還在：打首領時死掉，結算頁會把 HUD 連同首領血條一起藏起來
       // （實機：被 Beelzebub 打倒卻當成打倒 MVP，結算頁花約 100 萬 zeny 帶了 1 件）
       const hudShown = !(deps.readHp || deps.readMinimap) || t - Math.max(hpSeenAt, mmSeenAt) < 1500;
+      if (mvpFight && !vitals.boss && t - lastBossAt > 1000 && arenaExitAt >= lastBossAt - 3000) {
+        mvpFight = false;
+        lairDialog = false;
+        log?.info('minimap: 首領一死就被傳回原地圖＝地圖上的首領競技場，不是巢穴（不記打倒過 MVP）');
+      }
       if (mvpFight && !vitals.boss && t - lastBossAt > 5000 && hudShown) setWon(true);
       const busy = portal || vitals.lowHp || vitals.boss || frozen || exitSeek;
       const bossSeek = sense.bossSeek.get(t);
