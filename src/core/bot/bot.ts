@@ -48,8 +48,6 @@ export interface BotState {
   enterSrc: string;
   /** 除錯：最近一次看到首領時的巢穴判定條件（各項為「距今多少 ms」） */
   lair?: Record<string, number | boolean>;
-  /** 除錯：最近一次「首領一死就被傳走」的時間（實機驗證用） */
-  arenaExit?: number;
   /**
    * 控制（bot.holdAtResult）：結算頁帶完物品後停住、不點離開按鈕（要去 Prontera 轉生時用；外部監看看到 heldAtResult 再關外掛）。
    * 實機：外部監看等「帶滿 3 件」才關外掛 → 結算頁沒帶（判成付費）時直接點了再玩一次，錯過轉生
@@ -214,8 +212,6 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let lastBossAt = -Infinity;
   /** 時鐘停住期間小地圖位置跳動（走進巢穴＝傳送）的時間 */
   let lairJumpAt = -Infinity;
-  // 巢穴戰中、首領血條還在（或剛消失）時被傳送＝地圖上的首領競技場打完被傳回原地圖（Satan Morroc），不是巢穴
-  let arenaExitAt = -Infinity;
   let frozenBossSince: number | null = null;
   /** 目前這個視窗已點過幾次（視窗消失即歸零） */
   let windowTaps = 0;
@@ -429,11 +425,6 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // （實機：原地圖有首領血條一直出現，「首領消失 30 秒」條件遲遲不成立，回地圖後還追著指示器 2~3 分鐘不打怪）
         // 出口後跳出勝利選擇視窗 → 小地圖中斷一段時間（實機：回地圖後又找了 70 秒出口）；
         // 中斷較久時要時鐘已恢復（不在巢穴）才算，避免巢穴裡讀數中斷又走了一段被當成換地圖
-        // 首領一死就被傳走＝地圖上的首領競技場（實機 Turtle Island 的 Satan Morroc：降臨時停住時間、傳進場地 →
-        // 被當成巢穴戰，打倒後 5 秒記成打倒過 MVP → 結算頁會付 zeny 帶物品）。真巢穴打完會留在巢穴、要自己走出口
-        if (mmLast && mvpFight && now() - lastBossAt <= 3000 &&
-          Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX)
-          (arenaExitAt = now()), (state.arenaExit = Math.round(arenaExitAt));
         if (mmLast && (now() - mmSeenAt < 1500 || !state.frozen) && mvpFight && now() - lastBossAt > 3000 &&
           Math.hypot(m.player.x - mmLast.player.x, m.player.y - mmLast.player.y) > MAP_JUMP_PX) {
           mvpFight = false;
@@ -1031,11 +1022,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 而且 HUD（HP 條 / 小地圖）還在：打首領時死掉，結算頁會把 HUD 連同首領血條一起藏起來
       // （實機：被 Beelzebub 打倒卻當成打倒 MVP，結算頁花約 100 萬 zeny 帶了 1 件）
       const hudShown = !(deps.readHp || deps.readMinimap) || t - Math.max(hpSeenAt, mmSeenAt) < 1500;
-      // 首領一死就被傳走：可能是地圖競技場（Satan Morroc），也可能是無盡模式的真巢穴（實機 Turtle General：
-      // 打倒後也立刻傳回原地圖）→ 分不出來，只是不靠「血條消失 5 秒」記打倒過 MVP；真 MVP 會跳「擊敗 MVP！」
-      // 勝利視窗照樣記下（無盡模式是第一隻 MVP 之後才有，那時早就記過）。不清巢穴戰狀態，免得巢穴裡找不到出口
-      const arenaExit = arenaExitAt >= lastBossAt - 3000;
-      if (mvpFight && !vitals.boss && t - lastBossAt > 5000 && hudShown && !arenaExit) setWon(true);
+      // 地圖上的 Satan Morroc（降臨時停住時間、傳進場地）也會被當成巢穴戰而記成打倒過 MVP：
+      // 用「首領一死就被傳走」分辨不可靠（實機 Turtle General 戰鬥中小地圖一直跳 → 真 MVP 也沒記到），
+      // 改由結算頁看物品標價（要付 zeny＝沒打倒 → 不帶）擋住付錢
+      if (mvpFight && !vitals.boss && t - lastBossAt > 5000 && hudShown) setWon(true);
       const busy = portal || vitals.lowHp || vitals.boss || frozen || exitSeek;
       const bossSeek = sense.bossSeek.get(t);
       state.mmAge = Math.round(t - mmSeenAt);
