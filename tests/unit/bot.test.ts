@@ -206,6 +206,32 @@ describe('首領血條久不下降 → 依小地圖走向首領', () => {
   });
 });
 
+describe('畫面上看得到 MVP 入口名稱 → 就算時鐘讀成沒停也走過去', () => {
+  it('亮色地圖時鐘讀錯（一直在跳）＋入口名稱在畫面左邊 → 走向入口（實機 Ice Cave「傳送門：Ktullanux」就在畫面上卻一直撿東西 / 走位）', () => {
+    let t = 0;
+    let digit = 0;
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    let label: { x: number; y: number } | null = null;
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'flower' },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => (digit++, glyph()),
+        portalLabel: () => label,
+      },
+    );
+    for (; t < 20000; t += 100) {
+      if (t === 10000) label = { x: -0.3, y: 0 };
+      bot.tick();
+    }
+    expect(bot.state.activity).toBe('enter');
+    expect(bot.state.enterSrc).toBe('label');
+    expect(bot.state.dirs).toEqual(['left']);
+  });
+});
+
 describe('MVP 巢穴：勝利後走淡藍出口，不走金色因果路線', () => {
   it('時間停住期間打過首領 → 改用出口方向；沒打過首領（入口）→ 用入口光方向', () => {
     let t = 0;

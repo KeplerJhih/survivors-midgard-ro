@@ -1097,7 +1097,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 用「首領一死就被傳走」分辨不可靠（實機 Turtle General 戰鬥中小地圖一直跳 → 真 MVP 也沒記到），
       // 改由結算頁看物品標價（要付 zeny＝沒打倒 → 不帶）擋住付錢
       if (mvpFight && !vitals.boss && t - lastBossAt > 5000 && hudShown) setWon(true);
-      const busy = portal || vitals.lowHp || vitals.boss || frozen || exitSeek;
+      // 入口開著：時間停住，或畫面上看得到入口名稱（名稱只畫在 MVP 入口 / 出口頭上）。
+      // 實機 Ice Cave：亮色地圖時鐘讀成在跳，「傳送門：Ktullanux」就在畫面上卻一直撿東西、一般走位，不走進去
+      const entryOpen = frozen || (!vitals.boss && !!sense.label.get(t));
+      const busy = portal || vitals.lowHp || vitals.boss || entryOpen || exitSeek;
       const bossSeek = sense.bossSeek.get(t);
       state.mmAge = Math.round(t - mmSeenAt);
       if (bossSeek && state.activity !== 'target') log?.info('boss: 依小地圖走向首領');
@@ -1111,22 +1114,22 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           portal,
           target,
           object,
-          frozen: frozen || exitSeek,
+          frozen: entryOpen || exitSeek,
           // 入口開著（時間停住、沒首領）：畫面上的入口光優先；傳送門在畫面外時改追邊緣指示器
           // （ui/chest_pointer.gd：傳送門圓盤半徑 24 比寶箱 19 大，排序優先；與顏色無關）。
           // 實機：原本時間停住就不看指示器，傳送門在畫面外只能靠走位碰運氣
           // 傳送門指示器優先（只在傳送門於畫面外時出現，最可靠）；在畫面內才靠光：出口找淡藍、入口找高亮光
           approach: exitSeek
             ? exitApproach(t)
-            : frozen && !vitals.boss
+            : entryOpen && !vitals.boss
               ? entryApproach(t)
               : null,
-          flee: frozen || exitSeek ? null : sense.swirl.get(t),
+          flee: entryOpen || exitSeek ? null : sense.swirl.get(t),
           danger: sense.danger.get(t),
           ...vitals,
           // 時間停住、沒有首領（入口開著 / 打完的巢穴）：HP 不會回，撤退只會原地繞圈 → 不撤退，照樣走入口 / 出口
           // （實機 Valhalla 打完 Rangrid、巢穴戰狀態被清掉，HP 35% 繞了 2 分鐘）
-          lowHp: vitals.lowHp && !exitSeek && !(frozen && !vitals.boss),
+          lowHp: vitals.lowHp && !exitSeek && !(entryOpen && !vitals.boss),
         },
         { patrol: moves.patrol(elapsed), retreat: moves.retreat(elapsed), kite: moves.kite(elapsed) },
       );
