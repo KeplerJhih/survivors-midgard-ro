@@ -1097,9 +1097,10 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 用「首領一死就被傳走」分辨不可靠（實機 Turtle General 戰鬥中小地圖一直跳 → 真 MVP 也沒記到），
       // 改由結算頁看物品標價（要付 zeny＝沒打倒 → 不帶）擋住付錢
       if (mvpFight && !vitals.boss && t - lastBossAt > 5000 && hudShown) setWon(true);
-      // 入口開著：時間停住，或畫面上看得到入口名稱（名稱只畫在 MVP 入口 / 出口頭上）。
+      // 入口開著：時間停住，或畫面上看得到入口名稱（名稱只畫在 MVP 入口 / 出口頭上）、入口指示大圓盤。
       // 實機 Ice Cave：亮色地圖時鐘讀成在跳，「傳送門：Ktullanux」就在畫面上卻一直撿東西、一般走位，不走進去
-      const entryOpen = frozen || (!vitals.boss && !!sense.label.get(t));
+      // 入口指示大圓盤（只畫給 MVP 入口 / 出口）也算（實機 Ice Cave：圓盤在畫面左上，時鐘讀成沒停 → 一直撿東西）
+      const entryOpen = frozen || (!vitals.boss && (!!sense.label.get(t) || !!sense.pointer.get(t)));
       const busy = portal || vitals.lowHp || vitals.boss || entryOpen || exitSeek;
       const bossSeek = sense.bossSeek.get(t);
       state.mmAge = Math.round(t - mmSeenAt);

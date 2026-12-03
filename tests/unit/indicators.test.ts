@@ -270,3 +270,30 @@ describe('效能', () => {
   });
 });
 
+
+describe('findIndicators：亮色地圖（冰窟白地板）', () => {
+  it('半透明深底疊在白地板上變淺（luma ~110）也認得指示圓盤（實機 Ice Cave：入口開著卻認不出，卡 10 分鐘以上）', () => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) data.set([225, 235, 245, 255], i * 4);
+    const cx = 40, cy = 40, d = 14;
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const r = Math.hypot(x - cx, y - cy);
+        if (r <= d / 2) data.set([95, 105, 120, 255], (y * W + x) * 4);
+        if (r <= 1.6) data.set([...GOLD, 255], (y * W + x) * 4);
+      }
+    const list = findIndicators({ width: W, height: H, data });
+    expect(list.some((i) => i.kind === 'target' && Math.abs(i.x - (cx - W / 2) / H) < 0.02)).toBe(true);
+  });
+  it('一般亮度的地圖門檻不變：luma ~110 的灰色圓塊不算', () => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) data.set([...GRASS, 255], i * 4);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) {
+        const r = Math.hypot(x - 40, y - 40);
+        if (r <= 7) data.set([95, 105, 120, 255], (y * W + x) * 4);
+        if (r <= 1.6) data.set([...GOLD, 255], (y * W + x) * 4);
+      }
+    expect(findIndicators({ width: W, height: H, data })).toEqual([]);
+  });
+});

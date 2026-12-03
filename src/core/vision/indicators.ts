@@ -73,8 +73,15 @@ function onPointerPath(W: number, H: number, x: number, y: number): boolean {
 
 export function findIndicators(f: Frame): Indicator[] {
   const { width: W, height: H, data } = f;
+  // 圓盤底是半透明深色（ui/chest_pointer.gd）：疊在地板上，亮色地圖會變淺（實機 Ice Cave 白地板 luma ~230 → 圓盤 ~110，
+  // 低於 70 的只剩零碎幾點 → 認不出、入口開著卻找不到，卡 10 分鐘以上）→ 門檻跟著畫面亮度調：
+  // 中位數 − 100，至少 70（一般地圖、草地中位數 ~135 都不變）、最多 130
+  const lumas: number[] = [];
+  for (let i = 0; i < W * H; i += 7) lumas.push(luma(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!));
+  lumas.sort((a, b) => a - b);
+  const darkMax = Math.max(70, Math.min(130, (lumas[lumas.length >> 1] ?? 0) - 100));
   const dark = new Uint8Array(W * H);
-  for (let i = 0; i < W * H; i++) dark[i] = luma(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!) < 70 ? 1 : 0;
+  for (let i = 0; i < W * H; i++) dark[i] = luma(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!) < darkMax ? 1 : 0;
   const seen = new Uint8Array(W * H);
   const minD = 0.027 * H;
   const maxD = 0.09 * H;
