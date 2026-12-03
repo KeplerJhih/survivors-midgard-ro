@@ -180,6 +180,8 @@ const TOWN_NO_HUD_MS = 180000;
 const TAPS_BEFORE_ENTER = 3;
 /** 破關時免費帶回倉庫的件數（game_data.gd KEEP_WIN） */
 const KEEP_FREE = 3;
+/** holdAtResult：結算頁連續這麼久沒有可帶的物品 → 停住（不再靠「點離開被退回」確認） */
+const HOLD_SETTLE_MS = 3000;
 /** 結算頁出現後等這麼久才開始帶物品（進場動畫） */
 const RESULT_SETTLE_MS = 8000;
 /** 初始技能觸發遊戲設定同步的最短間隔（升級三張普通卡也會被判成初始技能） */
@@ -253,6 +255,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let storageFull = false;
   /** 結算頁按了離開卻被「不存放就離開？」退回的次數 */
   let resultBounces = 0;
+  /** holdAtResult：結算頁開始「沒東西可帶」的時間 */
+  let holdIdleSince: number | null = null;
   const keepTabTried = new Set<number>();
   /** 剛點了分頁：離開的那頁位置。確認「按下」的分頁換掉之前不點格子（分頁沒切成功＝還在原頁，再點＝取消存入） */
   let keepLeftPage: number | null = null;
@@ -342,6 +346,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     resultFirstAt = null;
     storageFull = false;
     resultBounces = 0;
+    holdIdleSince = null;
     keepForfeit = false;
     keepingResult = null;
     keepFewWaits = 0;
@@ -723,6 +728,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     },
     holdAtResult(on) {
       state.holdAtResult = on;
+      holdIdleSince = null;
       if (!on) state.heldAtResult = false;
     },
     tick() {
@@ -886,10 +892,19 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         // 還有免費件數沒帶時不停（實機：帶 1 件後下一張只切出已存入那格 → 馬上停住，剩 2 件沒帶）；
         // 照常點離開 → 「不存放就離開？」退回再帶，真的要「仍要離開」時才停（見下面 holdBack）
         const nothingToKeep = !wonMvpThisRun || paidPage || keepForfeit || storageFull || keepTaken >= KEEP_FREE;
-        if (act.kind === 'result' && !keepStep && nothingToKeep && state.holdAtResult) {
-          if (!state.heldAtResult) log?.info('result: 帶完了，停在結算頁（holdAtResult）');
-          state.heldAtResult = true;
-          return;
+        // 要轉生（holdAtResult）時絕不點離開：免費物品不到 3 件、全部帶完時，點離開不會跳「不存放就離開？」，
+        // 直接進下一局（實機 Thor Volcano：傳說只有 2 件，帶完就點了再玩一次）。
+        // 還有件數沒帶、但一時切不出格子（說明框蓋住等）→ 等 HOLD_SETTLE_MS 重新取樣，仍沒有才停住
+        if (act.kind === 'result' && state.holdAtResult) {
+          if (keepStep) holdIdleSince = null;
+          else {
+            holdIdleSince ??= t;
+            if (nothingToKeep || t - holdIdleSince >= HOLD_SETTLE_MS) {
+              if (!state.heldAtResult) log?.info('result: 帶完了，停在結算頁（holdAtResult）', keepTaken);
+              state.heldAtResult = true;
+            }
+            return;
+          }
         }
         state.acts = [
           ...state.acts.slice(-9),
