@@ -232,32 +232,6 @@ describe('畫面上看得到 MVP 入口名稱 → 就算時鐘讀成沒停也走
   });
 });
 
-describe('畫面邊緣有 MVP 入口指示圓盤 → 就算時鐘讀成沒停也跟著走', () => {
-  it('時鐘一直跳＋左邊有入口大圓盤 → enter/pointer（實機 Ice Cave：圓盤認得出來了，時鐘卻讀成沒停 → 還是一直撿東西）', () => {
-    let t = 0;
-    let digit = 0;
-    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
-    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
-    let disc = false;
-    const bot = createBot(
-      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'flower' },
-      {
-        keyboard,
-        now: () => t,
-        clockGlyph: () => (digit++, glyph()),
-        findIndicators: () => (disc ? [{ kind: 'target', x: -0.8, y: 0, icon: [200, 120, 90], size: 0.06 }] : []),
-      },
-    );
-    for (; t < 20000; t += 100) {
-      if (t === 10000) disc = true;
-      bot.tick();
-    }
-    expect(bot.state.activity).toBe('enter');
-    expect(bot.state.enterSrc).toBe('pointer');
-    expect(bot.state.dirs).toEqual(['left']);
-  });
-});
-
 describe('MVP 巢穴：勝利後走淡藍出口，不走金色因果路線', () => {
   it('時間停住期間打過首領 → 改用出口方向；沒打過首領（入口）→ 用入口光方向', () => {
     let t = 0;

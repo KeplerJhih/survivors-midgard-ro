@@ -285,6 +285,13 @@ describe('findIndicators：亮色地圖（冰窟白地板）', () => {
     const list = findIndicators({ width: W, height: H, data });
     expect(list.some((i) => i.kind === 'target' && Math.abs(i.x - (cx - W / 2) / H) < 0.02)).toBe(true);
   });
+  it('白地板上淺色、沒有亮色圖示的圓塊＋下方白字（怪物＋傷害數字）不算（實機 Ice Cave 一群紅色怪物被當成入口圓盤）', () => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) data.set([225, 235, 245, 255], i * 4);
+    for (let y = 0; y < H; y++)
+      for (let x = 0; x < W; x++) if (Math.hypot(x - 40, y - 40) <= 7) data.set([120, 40, 40, 255], (y * W + x) * 4);
+    expect(findIndicators({ width: W, height: H, data })).toEqual([]);
+  });
   it('一般亮度的地圖門檻不變：luma ~110 的灰色圓塊不算', () => {
     const data = new Uint8ClampedArray(W * H * 4);
     for (let i = 0; i < W * H; i++) data.set([...GRASS, 255], i * 4);

@@ -91,12 +91,13 @@ export function findIndicators(f: Frame): Indicator[] {
     if (!dark[start] || seen[start]) continue;
     const stack = [start];
     seen[start] = 1;
-    let n = 0, sx = 0, sy = 0, minX = W, maxX = 0, minY = H, maxY = 0;
+    let n = 0, sx = 0, sy = 0, minX = W, maxX = 0, minY = H, maxY = 0, lsum = 0;
     while (stack.length) {
       const j = stack.pop()!;
       const x = j % W;
       const y = (j / W) | 0;
       n++;
+      lsum += luma(data[j * 4]!, data[j * 4 + 1]!, data[j * 4 + 2]!);
       sx += x;
       sy += y;
       if (x < minX) minX = x;
@@ -115,6 +116,10 @@ export function findIndicators(f: Frame): Indicator[] {
     const cx = sx / n / W;
     const cy = sy / n / H;
     if (HUD_ZONES.some((z) => cx >= z.x0 && cx <= z.x1 && cy >= z.y0 && cy <= z.y1)) continue;
+    // 只靠放寬的亮度門檻才連成的塊（平均亮度 ≥ 70）：只收入口大圓盤，而且要有亮色圖示（MVP 頭像）。
+    // 亮色地板上深色怪物＋白色傷害數字也會像「頭像＋距離數字」（實機 Ice Cave：一群紅色怪物被當成入口圓盤）
+    const faint = lsum / n >= 70;
+    if (faint && (w + h) / 2 / H < LARGE_DISC) continue;
 
     // 圓盤內的亮色、高飽和像素（圖示）平均色
     let r = 0, g = 0, b = 0, k = 0;
@@ -135,7 +140,8 @@ export function findIndicators(f: Frame): Indicator[] {
     // → 只靠「頭像＋距離數字」認的圓盤必須靠邊（實機：角色自己的深色頭髮＋下方白色名字被當成入口圓盤，一直往上走）
     const nearEdge = onPointerPath(W, H, sx / n, sy / n);
     if (k < 2) {
-      if (!nearEdge || !hasDistanceText(f, sx / n, sy / n, size * H)) continue;
+      // 亮色地圖（白地板）：到處都是白色 → 「下方有距離數字」不可靠，只靠頭像＋數字認的圓盤一律不收
+      if (darkMax > 70 || !nearEdge || !hasDistanceText(f, sx / n, sy / n, size * H)) continue;
       out.push({ kind: 'target', x: (sx / n - W / 2) / H, y: (sy / n - H / 2) / H, icon: [0, 0, 0], size: Math.max(size, LARGE_DISC), face: true });
       continue;
     }
