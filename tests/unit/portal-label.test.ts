@@ -35,6 +35,27 @@ describe('findPortalLabel（MVP 入口 / 出口名稱）', () => {
     expect(findPortalLabel(frame((set) => text(set, 400, 55, 8, [205, 184, 205])))).toBeNull();
   });
 
+  it('彩繪玻璃（粉白玻璃片＋黑鉛條，夾著藍、橘玻璃片）不算（實機 Thanatos Tower 玫瑰窗被當成入口名稱）', () => {
+    // 一條 9px 高的玻璃帶：3×3 玻璃片、1px 黑鉛條，粉白 / 藍 / 橘輪流
+    const cols = [[255, 229, 255], [60, 90, 220], [230, 140, 40]];
+    const f = frame((set) => {
+      for (let y = 54; y < 63; y++)
+        for (let x = 380; x < 480; x++) {
+          const lead = x % 4 === 0 || y % 4 === 0;
+          set(x, y, lead ? [10, 10, 10] : cols[(Math.floor(x / 4) + Math.floor(y / 4)) % 3]!);
+        }
+    });
+    expect(findPortalLabel(f)).toBeNull();
+  });
+
+  it('名稱在橘紅熔岩地面上照樣認得（只有暖色、沒有藍）', () => {
+    const data = new Uint8ClampedArray(W * H * 4);
+    for (let i = 0; i < W * H; i++) data.set([200, 90, 40, 255], i * 4);
+    const f = { width: W, height: H, data };
+    text((x, y, c) => data.set([...c, 255], (y * W + x) * 4), 400, 55, 8, [255, 229, 255]);
+    expect(findPortalLabel(f)).not.toBeNull();
+  });
+
   it('顏色相同但沒有黑框（粉紅催眠漩渦）不算', () => {
     expect(findPortalLabel(frame((set) => text(set, 400, 55, 8, [255, 229, 255], false)))).toBeNull();
   });
