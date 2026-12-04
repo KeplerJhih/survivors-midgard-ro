@@ -232,6 +232,27 @@ describe('畫面上看得到 MVP 入口名稱 → 就算時鐘讀成沒停也走
   });
 });
 
+describe('入口開著、地圖上有血條不動的小首領 → 走入口，不在原地風箏', () => {
+  it('時間停住＋首領血條 15 秒沒下降＋入口指示器在畫面邊緣 → 跟指示器走（實機 Clock Tower：Ancient Mummy 血條 69% 不動，入口開著卻一直風箏）', () => {
+    let t = 0;
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => (i % 5 === 0 ? 1 : 0));
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle' },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => glyph(), // 時鐘停住＝入口開著
+        bossBar: () => 0.003, // 小首領血條一直不動
+        findIndicators: () => [{ kind: 'target', x: 0, y: 0.45, icon: [200, 120, 255], size: 0.06 }], // 入口指示大圓盤在下方邊緣
+      },
+    );
+    for (; t < 25000; t += 250) bot.tick();
+    expect(bot.state.activity).toBe('enter');
+    expect(bot.state.dirs).toEqual(['down']);
+  });
+});
+
 describe('MVP 巢穴：勝利後走淡藍出口，不走金色因果路線', () => {
   it('時間停住期間打過首領 → 改用出口方向；沒打過首領（入口）→ 用入口光方向', () => {
     let t = 0;

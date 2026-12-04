@@ -1032,9 +1032,15 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         return;
       }
 
-      const vitals = sense.vitals.get(t);
-      const portal = sense.portal.get(t);
       const frozen = sense.frozen.get(t);
+      // 時間停住（入口開著）、首領血條久不下降、又看得到入口指示器 / 名稱＝原地圖上沒在打的首領（小首領）。
+      // 巢穴裡打倒 MVP 前不會有傳送門指示 → 不影響巢穴戰（血厚首領久不掉血時照樣風箏）。
+      // 實機 Clock Tower：Ancient Mummy 血條 69% 不動、入口開著，一直風箏不走入口
+      const raw = sense.vitals.get(t);
+      const strayBoss = raw.boss && bossStalled && frozen && !!(sense.pointer.get(t) ?? sense.label.get(t));
+      const vitals = strayBoss ? { ...raw, boss: false } : raw;
+      state.boss = vitals.boss;
+      const portal = sense.portal.get(t);
       state.frozen = frozen;
       // 入口開啟位置：只有「看著時鐘停下」才知道（重新載入外掛時入口早就開了，當下位置不是入口開啟處）
       if (frozen && !wasFrozen && !mvpFight)
