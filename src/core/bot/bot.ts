@@ -194,8 +194,12 @@ const RETREAT_FACTOR = 2.5;
 const KITE_FACTOR = 2;
 /** 近戰打首領：貼到首領旁邊後的小圈週期倍率（小圈＝半徑小，不離開攻擊範圍） */
 const MELEE_FACTOR = 0.4;
-/** 近戰打首領：小地圖上離首領紅點多近（px）算貼到旁邊 */
-const MELEE_ARRIVE_PX = 3;
+/**
+ * 近戰打首領：小地圖上離首領紅點多近（px）算貼到旁邊。
+ * 紅點離玩家箭頭 6px 內讀不到（minimap.ts 排除箭頭邊緣混色）→ 門檻要大於 6
+ * （實機 邪蛇王：已貼在王旁邊、距離一直讀成 6~8，3px 門檻永遠到不了，方向來回切）
+ */
+const MELEE_ARRIVE_PX = 8;
 /** 遠距打首領：小地圖上離首領紅點超過這個距離（px）＝風箏繞太遠、打不到 → 走回去，回到 FAR_RETURN_PX 內再繼續風箏 */
 const FAR_LEASH_PX = 10;
 const FAR_RETURN_PX = 6;
