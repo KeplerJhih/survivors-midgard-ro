@@ -556,6 +556,38 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a?.x).toBeCloseTo(0.743, 2);
   });
 
+  it('初始技能一排 6 張切成近正方形的面板（不是直立卡片）→ 仍認成選技能、點第一張（實機 kh_dun01 1080×491：認不出、卡在選技能）', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number): Region => ({ kind, x0, y0, x1, y1, fill, luma: 240 });
+    const regions = [
+      R('other', 0.055, 0.175, 0.945, 0.821, 0.421),
+      R('panel', 0.214, 0.299, 0.347, 0.54, 0.792),
+      R('panel', 0.358, 0.299, 0.494, 0.605, 0.716),
+      R('panel', 0.506, 0.299, 0.642, 0.605, 0.787),
+      R('panel', 0.653, 0.299, 0.786, 0.605, 0.887),
+      R('panel', 0.8, 0.299, 0.933, 0.605, 0.866),
+      R('panel', 0.066, 0.302, 0.202, 0.608, 0.831),
+      R('button', 0.214, 0.533, 0.347, 0.605, 0.816),
+      R('other', 0.38, 0.68, 0.494, 0.794, 0.785),
+      R('other', 0.506, 0.68, 0.62, 0.794, 0.833),
+    ];
+    const a = decideByLayout(f, regions);
+    expect(a?.kind).toBe('start-skill');
+    expect(a?.x).toBeCloseTo(0.134, 2);
+  });
+
+  it('結算頁一排 3 個統計面板不是選技能', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number): Region => ({ kind, x0, y0, x1, y1, fill, luma: 240 });
+    const regions = [
+      R('panel', 0.1, 0.05, 0.9, 0.95, 0.8),
+      R('panel', 0.12, 0.3, 0.37, 0.6, 0.8),
+      R('panel', 0.38, 0.3, 0.62, 0.6, 0.8),
+      R('panel', 0.63, 0.3, 0.88, 0.6, 0.8),
+    ];
+    expect(decideByLayout(f, regions)?.kind).not.toBe('start-skill');
+  });
+
   it('初始技能 2×2 選項格：點色帶與眾不同的「上次選擇」那張', () => {
     const f = draw(GRASS, [
       { x0: 0.31, y0: 0.22, x1: 0.69, y1: 0.78, fill: PANEL },
