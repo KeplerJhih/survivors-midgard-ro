@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { createMinimapNavigator, readMinimap, vecOfDirs } from '@/core/vision/minimap';
+import { createMinimapNavigator, findPortalMark, readMinimap, vecOfDirs } from '@/core/vision/minimap';
 import type { Dir } from '@/core/movement/directions';
 
 const frame = (dots: { x: number; y: number; r: number; c: [number, number, number] }[]) => {
@@ -28,6 +28,28 @@ describe('readMinimap', () => {
   it('沒有箭頭 → null；沒有首領點 → boss null', () => {
     expect(readMinimap(frame([]))).toBeNull();
     expect(readMinimap(frame([{ x: 50, y: 60, r: 3, c: [255, 38, 25] }]))!.boss).toBeNull();
+  });
+});
+
+describe('findPortalMark（MVP 入口：粉紅實心圓＋外環）', () => {
+  const sq = { x0: 20, y0: 20, x1: 180, y1: 180 };
+  it('找出粉紅入口標記；玩家箭頭（純紅）與首領點不算', () => {
+    const f = frame([
+      { x: 120, y: 80, r: 7, c: [128, 64, 96] }, // 外環色
+      { x: 120, y: 80, r: 5, c: [184, 120, 136] }, // 內圓（實機 176,112,128 ~ 192,128,144）
+      { x: 60, y: 60, r: 4, c: [255, 38, 25] }, // 玩家箭頭
+      { x: 150, y: 150, r: 3, c: [255, 64, 64] }, // 首領點
+    ]);
+    const mark = findPortalMark(f, sq)!;
+    expect(mark.x).toBeCloseTo(120, 0);
+    expect(mark.y).toBeCloseTo(80, 0);
+  });
+  it('催眠師紫叉（B 大於 R）、小地圖外的粉紅色不算', () => {
+    const f = frame([
+      { x: 100, y: 100, r: 5, c: [170, 90, 220] },
+      { x: 195, y: 100, r: 4, c: [184, 120, 136] },
+    ]);
+    expect(findPortalMark(f, sq)).toBeNull();
   });
 });
 

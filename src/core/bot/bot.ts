@@ -13,7 +13,7 @@ import { createObjectSeeker, type ObjectHit } from '../vision/objects';
 import { createFreezeDetector } from '../vision/clock';
 import type { Frame } from '../vision/frame';
 import { createStillDetector } from '../vision/still';
-import { createMinimapNavigator, type MinimapRead } from '../vision/minimap';
+import { createMinimapNavigator, vecOfDirs, type MinimapRead } from '../vision/minimap';
 import { decide, type Activity } from './decide';
 import type { GameSync } from './game-sync';
 import { throttle } from './throttle';
@@ -684,10 +684,21 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     // 名稱也會閃（被樹幹、特效擋住一兩筆）→ 3 秒內沿名稱最後的方向走，不馬上改成回入口位置 / 圓盤
     // （實機 Turtle Island：入口在樹幹右上，名稱時有時無 → 名稱與「回入口位置」兩個方向交替，繞路計數一直重來，卡 1 分多鐘）
     if (lastLabel && t - lastLabel.at < POINTER_COAST_MS) return (state.enterSrc = 'label~'), lastLabel.dirs;
-    const p = sense.pointer.get(t);
+    // 小地圖上的入口標記（粉紅圓）：畫面邊緣的頭像圓盤不一定是入口（實機 天津地下城：跟著左上的頭像圓盤走，
+    // 入口其實在右下，越走越遠、繞 3 分鐘）→ 指示方向與小地圖方向相差超過 90° 就不採用，改依小地圖走
+    const mmPortal = mmLast?.portal && t - mmSeenAt < 1500 ? navigator.steer(mmLast.player, mmLast.portal, 3) : null;
+    const offMm = (d: Dir[]) => {
+      if (!mmPortal?.length || !d.length) return false;
+      const a = vecOfDirs(d), b = vecOfDirs(mmPortal);
+      return a.x * b.x + a.y * b.y < 0;
+    };
+    const p0 = sense.pointer.get(t);
+    const p = p0 && !offMm(p0) ? p0 : null;
     if (p) lastPointer = { dirs: p, at: t };
-    else if (lastPointer && t - lastPointer.at < POINTER_LOST_COAST_MS) return (state.enterSrc = 'pointer~'), lastPointer.dirs;
+    else if (lastPointer && t - lastPointer.at < POINTER_LOST_COAST_MS && !offMm(lastPointer.dirs))
+      return (state.enterSrc = 'pointer~'), lastPointer.dirs;
     if (p) return (searchStart = null), (state.enterSrc = 'pointer'), p;
+    if (mmPortal) return (searchStart = null), (lastPointer = null), (state.enterSrc = 'mm'), mmPortal;
     const g = sense.approach.get(t);
     if (g) return (searchStart = null), (state.enterSrc = 'glow'), g;
     const h = backToPortalHome();
