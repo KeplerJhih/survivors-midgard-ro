@@ -70,6 +70,8 @@ export interface BotState {
   screenGate?: { kind: string; running: boolean; town: boolean; hudResult: boolean; muted: boolean; sync: boolean };
   /** 除錯：首領戰距離控制的依據（小地圖有沒有首領紅點、方向學會了沒、離首領幾 px） */
   bossNav?: { dot: boolean; cal: boolean; d: number | null };
+  /** 除錯：被困住而退後再繞的次數 */
+  escapes?: number;
   /** 距上次讀到小地圖幾毫秒（除錯用） */
   mmAge: number;
   /** 最近 10 次視窗處理（除錯用：辨識成什麼、點哪裡、怎麼點） */
@@ -340,6 +342,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let escAnchorAt = -Infinity;
   let escapeQueue: { dirs: Dir[]; until: number }[] = [];
   let escapeCw = false;
+  /** 錨點設下後撞牆繞路的次數：一般走動（非走向入口）要真的撞過牆才算被困住，原地附近走位本身不算 */
+  let detoursSinceAnchor = 0;
   /** 祭壇：最近讀到的小地圖、目前要去的祭壇與放棄清單 */
   let mmLast: MinimapRead | null = null;
   /** 時間剛停住（入口剛開）時玩家在小地圖上的位置：入口一定生在這附近 4~6.5 單位內（mvp_raid.gd _portal_point） */
@@ -502,6 +506,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         if (!escAnchor || Math.hypot(m.player.x - escAnchor.x, m.player.y - escAnchor.y) > ESCAPE_RADIUS_PX) {
           escAnchor = m.player;
           escAnchorAt = now();
+          detoursSinceAnchor = 0;
         }
         if (!mmPos || Math.hypot(m.player.x - mmPos.x, m.player.y - mmPos.y) > MINIMAP_MOVE_PX) {
           mmPos = m.player;
@@ -1224,13 +1229,18 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 入口 / 出口被一圈樹幹、房子擋住（實機 Niflheim「Lord of the Dead」入口：一直朝名稱推，短繞路 0.9~3.6 秒繞不出去，
       // 卡 2 分鐘以上）→ 位置 10 秒都在小範圍內 → 退後 1.2 秒、再往側邊 2.5 秒（左右輪流），之後交回原本的走法
       while (escapeQueue.length && t >= escapeQueue[0]!.until) escapeQueue.shift();
-      if (activity !== 'enter') escapeQueue = [];
-      // 只在朝明確目標走時（名稱 / 指示圓盤 / 入口光 / 回入口位置 / 找出口）；繞圈找入口本來就在原地附近，不算卡住。
+      // 一般走動（走位 / 追指示器 / 撿東西 / 追首領 / 風箏 / 撤退 / 走向傳送門）被困住也一樣脫困（使用者要求：移動卡住要能判斷）；
+      // 閃避、逃離催眠師方向不能改；近戰在首領旁小圈本來就待在原地附近
+      const roams = activity === 'patrol' || activity === 'target' || activity === 'object' || activity === 'chase' ||
+        activity === 'kite' || activity === 'retreat' || activity === 'portal';
+      if (activity !== 'enter' && !roams) escapeQueue = [];
+      // 走向入口：只在朝明確目標走時（名稱 / 指示圓盤 / 入口光 / 回入口位置 / 找出口）；繞圈找入口本來就在原地附近，不算卡住。
       // 回入口位置（home）：到了就改繞圈，所以 10 秒還在 home 又沒離開原地＝被擋住
       // （實機 崑崙地下城：入口名稱被角色光效蓋住認不到 → 走回入口位置，被石柱擋住推了好幾分鐘）
+      // 一般走動：走位圖形本身可能在原地附近繞，要 10 秒內撞牆繞路 ≥ 2 次才算被困住
       else if (
         !escapeQueue.length && want.length && t - mmSeenAt < 1000 && t - escAnchorAt >= ESCAPE_MS &&
-        (exitHold || /^(label|pointer|glow|home)/.test(state.enterSrc))
+        (activity === 'enter' ? exitHold || /^(label|pointer|glow|home)/.test(state.enterSrc) : detoursSinceAnchor >= 2)
       ) {
         escapeCw = !escapeCw;
         const back = want.map((d) => TURN.cw[TURN.cw[d]]);
@@ -1240,10 +1250,13 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           { dirs: side, until: t + ESCAPE_BACK_MS + ESCAPE_SIDE_MS },
         ];
         escAnchorAt = t;
-        log?.info('enter: 一直在原地附近打轉，退後再往側邊走', escapeQueue);
+        detoursSinceAnchor = 0;
+        state.escapes = (state.escapes ?? 0) + 1;
+        log?.info(`${activity}: 一直在原地附近打轉，退後再往側邊走`, escapeQueue);
       }
       if (escapeQueue.length) want = escapeQueue[0]!.dirs;
-      else if (activity !== 'dodge' && activity !== 'flee') {
+      // 近戰貼在首領旁小圈走：位置本來就幾乎不動，不算撞牆（否則繞路把角色拉離首領）
+      else if (activity !== 'dodge' && activity !== 'flee' && activity !== 'melee') {
         // 繞完之後原方向要重新試一段才算卡住：繞路本身也撞牆時，靜止 / 小地圖不動的計時從繞路前就開始，
         // 一繞完立刻又判卡住 → 永遠不走原方向（實機：Glast Heim 樹籬迷宮，指示器在左，只上下來回）
         const stuck =
@@ -1262,7 +1275,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
           // （實機：入口在右上、塔的牆角擋住，轉 90° 一直往左上繞，在右上 / 左上之間來回）
           detourDirs = want.length === 2 ? [want[detourCw ? 0 : 1]!] : want.map((d) => TURN[detourCw ? 'cw' : 'ccw'][d]);
           detourUntil = t + DETOUR_MS * detourStreak;
-          log?.info('enter: 卡住，往側邊繞', detourDirs);
+          detoursSinceAnchor++;
+          log?.info(`${activity}: 卡住，往側邊繞`, detourDirs);
           want = detourDirs;
         }
       }

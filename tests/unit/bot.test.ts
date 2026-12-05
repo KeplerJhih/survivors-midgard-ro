@@ -1261,6 +1261,39 @@ describe('回入口位置被擋住', () => {
   });
 });
 
+describe('一般移動被困住（使用者要求：移動卡住要能判斷）', () => {
+  // 小地圖位置固定（被牆圍住、怎麼按都不動），畫面上怪物照動（畫面不靜止）
+  const stuckRun = (overrides: Partial<BotConfig>, deps: Partial<Parameters<typeof createBot>[1]> = {}) => {
+    let t = 0;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, ...overrides },
+      { keyboard, now: () => t, readMinimap: () => ({ player: { x: 100, y: 100 }, boss: null, altars: [] }), ...deps },
+    );
+    const acts = new Set<string>();
+    for (; t < 40000; t += 250) {
+      bot.tick();
+      if (t >= 2000) acts.add(bot.state.activity); // 開頭首領血條還沒認到的那幾筆不算
+    }
+    return { bot, acts };
+  };
+
+  it('一般走位：撞牆短繞路繞不出去、10 秒都在原地 → 退後再往側邊走一大段', () => {
+    const { bot } = stuckRun({ mode: 'flower' });
+    expect(bot.state.escapes ?? 0).toBeGreaterThanOrEqual(1);
+  });
+
+  it('近戰在首領旁小圈打：位置本來就不太動，不當成撞牆繞路、也不脫困（不把角色拉離首領）', () => {
+    let bar = 0.9;
+    const msgs: string[] = [];
+    const log = { debug() {}, warn() {}, info: (m: unknown) => void msgs.push(String(m)) };
+    const { bot, acts } = stuckRun({ bossRange: 'melee' }, { bossBar: () => (bar = Math.max(0.01, bar - 0.002)), log });
+    expect([...acts]).toEqual(['melee']);
+    expect(msgs.filter((m) => m.includes('卡住'))).toEqual([]);
+    expect(bot.state.escapes ?? 0).toBe(0);
+  });
+});
+
 describe('入口名稱時有時無', () => {
   it('名稱每 3 次取樣有 1 次被擋住 → 一直朝名稱方向走，不改去別的方向', () => {
     let t = 0;
