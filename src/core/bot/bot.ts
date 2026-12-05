@@ -775,6 +775,18 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       let seen = gameRunning || hudGone || resultWithHud || t < screenMuteUntil ? null : rawSeen;
       if (rawSeen && !seen)
         state.screenGate = { kind: rawSeen.kind, running: gameRunning, town: hudGone, hudResult: resultWithHud, muted: t < screenMuteUntil, sync: !!deps.gameSync?.busy };
+      // 轉職視窗交給遊戲 / 玩家（jobChange 關）：不點、不按 Enter，停下等視窗關掉。
+      // 遊戲 v0.3.0 起有「自動轉職」（開著隨機選擇時自動轉、不跳視窗）；會跳視窗＝玩家想自己選
+      if (seen?.kind === 'job' && !config.jobChange) {
+        if (state.lastScreen !== 'job') {
+          state.lastScreen = 'job';
+          log?.info('screen: 轉職視窗交給玩家選（外掛不處理轉職）');
+        }
+        for (const d of DIRS) keyboard.up(d);
+        state.dirs = [];
+        state.activity = 'screen';
+        return;
+      }
       // 結算頁帶物品途中：點了物品格後遊戲把焦點移到那格，「選擇目的地」的焦點藍框消失、底排又切不出來
       // → 結算頁被誤判成別的畫面（實機：判成選地圖、點了「前往 Prontera」進城鎮）。
       // 帶物品後 8 秒內看到的畫面（確認框、倉庫已滿除外）都當成同一個結算頁，按鈕沿用帶物品前認出的位置

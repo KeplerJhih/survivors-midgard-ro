@@ -453,6 +453,33 @@ describe('視窗辨識失敗的備援（與畫面大小無關）', () => {
     expect(order.slice(0, 6)).toEqual(['tap', 'tap', 'tap', 'enter', 'tap', 'enter']);
   });
 
+  const jobSetup = (jobChange: boolean) => {
+    let t = 0;
+    const taps: [number, number][] = [];
+    const sent: string[] = [];
+    const target = new EventTarget();
+    target.addEventListener('keydown', (e) => sent.push((e as KeyboardEvent).code));
+    const keyboard = createKeyboard(target, { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, jobChange },
+      { keyboard, now: () => t, detectScreen: () => ({ kind: 'job', x: 0.37, y: 0.5 }), pointer: { tap: async (x, y) => void taps.push([x, y]) } },
+    );
+    for (; t < 20000; t += 250) bot.tick();
+    return { bot, taps, sent };
+  };
+
+  it('轉職視窗：外掛處理轉職（預設）→ 點職業卡', () => {
+    expect(jobSetup(true).taps.length).toBeGreaterThan(0);
+  });
+
+  it('轉職視窗：外掛不處理轉職 → 不點、不按 Enter、不移動（交給遊戲自動轉職或玩家）', () => {
+    const { bot, taps, sent } = jobSetup(false);
+    expect(taps).toEqual([]);
+    expect(sent).not.toContain('Enter');
+    expect(bot.state.dirs).toEqual([]);
+    expect(bot.state.lastScreen).toBe('job');
+  });
+
   it('腐化寶箱點不掉也不按 Enter（預設焦點是 Hel）', () => {
     let t = 0;
     const sent: string[] = [];

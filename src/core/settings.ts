@@ -23,6 +23,11 @@ export interface BotConfig {
   seekObjects: boolean;
   /** 以畫面辨識自動處理：結算頁（再玩一次）、確認框（仍要離開/繼續）、初始技能（上次選擇） */
   autoContinue: boolean;
+  /**
+   * 外掛處理轉職視窗（Base Lv 20）：依 jobPath 點職業卡。
+   * 關＝不碰轉職視窗：交給遊戲的「自動轉職」（隨機選擇設定面板內，開著隨機選擇時自動轉、不跳視窗）或玩家自己選
+   */
+  jobChange: boolean;
   /** 轉職（Base Lv 20）選哪條路：左（第一條，遊戲預設）/ 右（第二條）；只有一條路的職業不受影響 */
   jobPath: 'first' | 'second';
   /** 自動前往觸發的祭壇（每座都有代價，預設只開沒有代價的 Yggdrasil） */
@@ -81,6 +86,7 @@ export const DEFAULT_SETTINGS: Settings = {
     lowHpRatio: 0.5,
     bossKite: true,
     autoContinue: true,
+    jobChange: true,
     jobPath: 'first',
     altars: { yggdrasil: true },
     seekLoot: true,
