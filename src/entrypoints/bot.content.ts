@@ -24,7 +24,7 @@ import { clockGlyph } from '@/core/vision/clock';
 import { approachBeam } from '@/core/vision/loot';
 import { findPortalLabel, NIFLHEIM_LABEL, VALHALLA_LABEL } from '@/core/vision/portal-label';
 import { bossBar, readHp } from '@/core/vision/hud';
-import { findMinimapSquare, MINIMAP_REGION, readMinimap } from '@/core/vision/minimap';
+import { MINIMAP_REGION, readMinimap, squareOrLast } from '@/core/vision/minimap';
 
 const TICK_MS = 50;
 
@@ -172,7 +172,7 @@ export default defineContentScript({
       },
       clockGlyph: () => {
         const frame = sampleMinimap();
-        const sq = frame && findMinimapSquare(frame);
+        const sq = frame && squareOrLast(frame);
         return frame && sq ? clockGlyph(frame, sq) : null;
       },
       approachSwirl: () => {

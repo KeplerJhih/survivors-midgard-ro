@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { clockGlyph, createFreezeDetector } from '@/core/vision/clock';
-import { findMinimapSquare } from '@/core/vision/minimap';
+import { findMinimapSquare, squareOrLast } from '@/core/vision/minimap';
 import { decide } from '@/core/bot/decide';
 
 const glyph = (seed: number) => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + seed * 13) % 5 === 0 ? 1 : 0));
@@ -132,6 +132,18 @@ describe('findMinimapSquare + clockGlyph', () => {
     const f = make(10);
     for (let y = 14; y < 28; y++) for (let x = 80; x < 100; x++) f.data.set([255, 38, 25, 255], (y * W + x) * 4);
     expect(findMinimapSquare(f)).toEqual({ x0: 40, y0: 20, x1: 140, y1: 120 });
+  });
+
+  it('上邊被入口標記壓碎成短段（找不到方框）時，時鐘沿用上次的方框', () => {
+    // 實機 ra_san02：入口在地圖上緣，綠色標記＋紅色標記把上邊切成好幾段短線 → findMinimapSquare 為 null
+    const ok = make(10);
+    expect(squareOrLast(ok)).toEqual({ x0: 40, y0: 20, x1: 140, y1: 120 });
+    const f = make(10);
+    for (const x0 of [55, 75, 95, 115]) for (let y = 14; y < 28; y++) for (let x = x0; x < x0 + 6; x++) f.data.set([60, 200, 60, 255], (y * W + x) * 4);
+    expect(findMinimapSquare(f)).toBeNull();
+    const sq = squareOrLast(f)!;
+    expect(sq).toEqual({ x0: 40, y0: 20, x1: 140, y1: 120 });
+    expect(clockGlyph(f, sq).reduce((s, v) => s + v, 0)).toBe(70);
   });
 });
 

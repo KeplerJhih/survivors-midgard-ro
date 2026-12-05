@@ -259,9 +259,11 @@ function blobs(f: Frame, match: (r: number, g: number, b: number) => boolean): B
 /**
  * 方框邊線常被標記壓斷（實機：祭壇標記與玩家箭頭擠在上緣，上邊碎成短段 → 方框時有時無、祭壇讀不到）。
  * 視窗大小沒變時小地圖位置固定 → 找不到就沿用上次找到的方框。
+ * 時鐘也要用（實機 ra_san02：MVP 入口在地圖上緣，綠色入口標記把上邊整段壓碎、底邊也只剩一條 →
+ * 方框找不到 → 時鐘讀不到 → 入口開著卻判定「沒停住」，好幾分鐘不去找入口）。
  */
 let lastSquare: { w: number; h: number; sq: Square } | null = null;
-function squareOrLast(f: Frame): Square | null {
+export function squareOrLast(f: Frame): Square | null {
   const sq = findMinimapSquare(f);
   if (sq) {
     lastSquare = { w: f.width, h: f.height, sq };
