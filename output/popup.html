@@ -4,7 +4,7 @@
     <meta charset="utf-8">
     <title>Midgard Survivors Helper</title>
     <style>body{color:#1d2433;width:280px;margin:0;padding:12px;font:13px/1.5 system-ui,sans-serif}h1{margin:0 0 8px;font-size:14px}fieldset{border:1px solid #d5dae5;border-radius:6px;margin:0 0 10px;padding:6px 10px}legend{padding:0 4px;font-weight:600}label{align-items:center;gap:6px;margin:4px 0;display:flex}.hint{color:#6b7487;margin:2px 0 4px 22px;font-size:11px}.warn{color:#b3541e}select,input[type=number]{width:96px;margin-left:auto}#reload{width:100%;font:inherit;cursor:pointer;margin:4px 0 6px;padding:6px}#status{color:#2f7a3e;min-height:1.5em;font-size:11px}.tabs{border-bottom:1px solid #d5dae5;gap:4px;margin:0 0 8px;display:flex}.tabs button{font:inherit;color:#6b7487;cursor:pointer;background:0 0;border:0;border-bottom:2px solid #0000;flex:1;padding:5px 0}.tabs button.on{color:#1d2433;border-bottom-color:#4d7cf0;font-weight:600}.page{display:none}.page.on{display:block}.page>.note{color:#6b7487;margin:0 0 6px;font-size:11px}</style>
-    <script type="module" crossorigin src="/chunks/popup-C5jKplxf.js"></script>
+    <script type="module" crossorigin src="/chunks/popup-CAp4Y8L7.js"></script>
   </head>
   <body>
     <h1>Midgard Survivors Helper</h1>
@@ -48,6 +48,13 @@
       <label>選卡間隔 (ms) <input type="number" min="500" step="100" data-key="bot.pickIntervalMs"></label>
       <label>低血量撤退 (0~1) <input type="number" min="0.1" max="0.9" step="0.05" data-key="bot.lowHpRatio"></label>
       <div class="hint">血量低於此比例就不追目標、改大圈撤退，回到 +0.2 才恢復</div>
+      <label>首領戰距離
+        <select data-key="bot.bossRange">
+          <option value="far">遠距：大圈風箏、太遠就拉回（遠程職業）</option>
+          <option value="melee">近戰：貼近首領打（近戰職業）</option>
+        </select>
+      </label>
+      <div class="hint">都會依小地圖上的首領紅點拉回首領附近。遠距：大圈風箏，離首領太遠先走回來；近戰：走到首領旁邊、原地小圈邊走邊打。低血量撤退、躲紅框照常優先；小地圖看不到首領或方向還沒學會時暫時用大圈</div>
       <label><input type="checkbox" data-key="bot.portalSeek"> MVP 後自動走回地圖</label>
       <div class="hint">畫面辨識「返回地圖」傳送門，避開紅色傳送門</div>
       <label><input type="checkbox" data-key="bot.dodge"> 躲紅色預警框</label>

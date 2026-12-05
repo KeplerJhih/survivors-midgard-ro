@@ -27,6 +27,13 @@ describe('decide（移動優先順序）', () => {
     expect(decide({ ...base, target: ['right'], boss: true }, pat)).toEqual({ activity: 'kite', want: ['down'] });
   });
 
+  it('首領戰距離控制：取代大圈風箏；低血量撤退仍優先', () => {
+    expect(decide({ ...base, boss: true, bossMove: { kind: 'chase', dirs: ['right'] } }, pat)).toEqual({ activity: 'chase', want: ['right'] });
+    expect(decide({ ...base, boss: true, bossMove: { kind: 'melee', dirs: ['up'] } }, pat)).toEqual({ activity: 'melee', want: ['up'] });
+    expect(decide({ ...base, boss: true, lowHp: true, bossMove: { kind: 'chase', dirs: ['right'] } }, pat).activity).toBe('retreat');
+    expect(decide({ ...base, boss: false, bossMove: { kind: 'chase', dirs: ['right'] } }, pat).activity).toBe('patrol');
+  });
+
   it('入口開著（時間停住、沒首領）不閃避：時間停住不會有攻擊，紅色區塊是地板（實機 Cursed Abbey 紅地毯，一直閃避、走不到入口）', () => {
     const danger = { center: 0.9, dirs: [0.9, 0.9, 0.9, 0, 0, 0, 0, 0] };
     const d = decide({ ...base, frozen: true, approach: ['down'], danger }, pat);

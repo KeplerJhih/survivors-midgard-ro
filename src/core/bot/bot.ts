@@ -190,6 +190,13 @@ const INTERVAL = { still: 1000, minimap: 400, screen: 500, portal: 250, indicato
 /** 低血量撤退、首領戰風箏的大圈倍數（相對一般走位週期） */
 const RETREAT_FACTOR = 2.5;
 const KITE_FACTOR = 2;
+/** 近戰打首領：貼到首領旁邊後的小圈週期倍率（小圈＝半徑小，不離開攻擊範圍） */
+const MELEE_FACTOR = 0.4;
+/** 近戰打首領：小地圖上離首領紅點多近（px）算貼到旁邊 */
+const MELEE_ARRIVE_PX = 3;
+/** 遠距打首領：小地圖上離首領紅點超過這個距離（px）＝風箏繞太遠、打不到 → 走回去，回到 FAR_RETURN_PX 內再繼續風箏 */
+const FAR_LEASH_PX = 10;
+const FAR_RETURN_PX = 6;
 
 /**
  * 掛機主迴圈：感知（節流取樣）→ 視窗處理 → 移動決策（decide.ts，純函式）→ 按鍵。
@@ -204,8 +211,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     patrol: createStrategy(c.mode, c),
     retreat: circle(c.circlePeriodMs * RETREAT_FACTOR),
     kite: circle(c.circlePeriodMs * KITE_FACTOR),
+    melee: circle(c.circlePeriodMs * MELEE_FACTOR),
   });
-  let moves: Record<'patrol' | 'retreat' | 'kite', Strategy> = patterns(cfg);
+  let moves: Record<'patrol' | 'retreat' | 'kite' | 'melee', Strategy> = patterns(cfg);
   let startedAt = now();
   let lastPick = -Infinity;
   let dodging = false;
@@ -685,6 +693,30 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
    * 祭壇：依小地圖走到勾選的祭壇上，到了就站著（回傳 []）等 2 秒觸發；觸發後標記消失。
    * 25 秒還沒成功（走不到、站不準）就放棄這座 60 秒。
    */
+  /**
+   * 首領戰距離控制（小地圖讀得到首領紅點、方向學會了才做；否則 null＝照大圈風箏，一般走位也在幫忙學方向）。
+   * 近戰（bossRange = melee）：走過去，貼到旁邊 → 原地小圈（邊走邊打、不離開攻擊範圍）。
+   * 遠距：大圈風箏會越繞越遠打不到（使用者回報）→ 超過 FAR_LEASH_PX 先走回去，回到 FAR_RETURN_PX 內再風箏（遲滯，不在邊界來回切）
+   */
+  let farReturning = false;
+  const bossMove = (t: number, elapsed: number): { kind: 'chase' | 'melee'; dirs: Dir[] } | null => {
+    const m = mmLast;
+    if (!m?.boss || t - mmSeenAt > 1500 || !navigator.calibrated) {
+      farReturning = false;
+      return null;
+    }
+    if (config.bossRange === 'melee') {
+      const dirs = navigator.steer(m.player, m.boss, MELEE_ARRIVE_PX);
+      return dirs ? { kind: 'chase', dirs } : { kind: 'melee', dirs: moves.melee(elapsed) };
+    }
+    const d = Math.hypot(m.boss.x - m.player.x, m.boss.y - m.player.y);
+    if (d > FAR_LEASH_PX) farReturning = true;
+    if (!farReturning) return null;
+    const dirs = navigator.steer(m.player, m.boss, FAR_RETURN_PX);
+    if (!dirs) farReturning = false;
+    return dirs ? { kind: 'chase', dirs } : null;
+  };
+
   const seekAltar = (t: number): Dir[] | null => {
     const m = mmLast;
     if (!m || t - mmSeenAt > 1500) return null;
@@ -1146,6 +1178,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
               : null,
           flee: entryOpen || exitSeek ? null : sense.swirl.get(t),
           danger: sense.danger.get(t),
+          bossMove: vitals.boss ? bossMove(t, elapsed) : null,
           ...vitals,
           // 時間停住、沒有首領（入口開著 / 打完的巢穴）：HP 不會回，撤退只會原地繞圈 → 不撤退，照樣走入口 / 出口
           // （實機 Valhalla 打完 Rangrid、巢穴戰狀態被清掉，HP 35% 繞了 2 分鐘）

@@ -1,7 +1,7 @@
 import type { Dir } from '../movement/directions';
 import { dodge, type DangerProbes } from '../vision/danger';
 
-export type Activity = 'patrol' | 'portal' | 'target' | 'object' | 'enter' | 'dodge' | 'retreat' | 'kite' | 'flee';
+export type Activity = 'patrol' | 'portal' | 'target' | 'object' | 'enter' | 'dodge' | 'retreat' | 'kite' | 'melee' | 'chase' | 'flee';
 
 /** 本 tick 的感知結果（由 bot.ts 依節流取樣得來） */
 export interface Perception {
@@ -20,6 +20,8 @@ export interface Perception {
   frozen?: boolean;
   /** 時間停住時走向粉紫光圈（入口傳送門）的方向 */
   approach?: Dir[] | null;
+  /** 首領戰的距離控制（有值就取代大圈風箏）：chase＝離首領太遠、走回去；melee＝近戰貼在旁邊小圈移動 */
+  bossMove?: { kind: 'chase' | 'melee'; dirs: Dir[] } | null;
 }
 
 export interface Patterns {
@@ -38,7 +40,7 @@ export interface Decision {
  * 1. 傳送門（出口/城鎮）
  * 2. 時間停住（MVP 入口開著）且非首領戰：走向粉紫光圈（入口），看不到就一般走位掃；不追目標、不逃螺旋
  * 3. 指示器目標，其次畫面內物件（低血量、首領戰時都不追）
- * 3. 基本走位：低血量 → 大圈撤退；首領戰 → 大圈風箏；否則一般走位
+ * 3. 基本走位：低血量 → 大圈撤退；首領戰 → 大圈風箏（離首領太遠先走回去；近戰：貼近首領、旁邊小圈）；否則一般走位
  * 4. 催眠師螺旋太近 → 反方向逃（傳送門導航時不理）
  * 5. 紅色預警框 → 最後修正成安全方向
  */
@@ -62,6 +64,9 @@ export function decide(p: Perception, pat: Patterns): Decision {
   } else if (p.lowHp) {
     activity = 'retreat';
     want = pat.retreat;
+  } else if (p.boss && p.bossMove) {
+    activity = p.bossMove.kind;
+    want = p.bossMove.dirs;
   } else if (p.boss) {
     activity = 'kite';
     want = pat.kite;

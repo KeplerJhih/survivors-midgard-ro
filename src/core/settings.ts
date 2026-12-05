@@ -15,6 +15,12 @@ export interface BotConfig {
   lowHpRatio: number;
   /** 首領/MVP 戰：改大圈移動與 Boss 拉開距離、暫停追目標 */
   bossKite: boolean;
+  /**
+   * 首領戰距離（都會依小地圖首領紅點拉回首領附近，避免繞太遠打不到）：
+   * far＝大圈風箏，離首領太遠就先走回來（遠程職業）；melee＝貼到首領旁邊、原地小圈移動（近戰職業）。
+   * 低血量撤退、紅色預警框閃避照常優先
+   */
+  bossRange: 'far' | 'melee';
   /** 辨識地面紅色預警框（MVP 技能範圍）自動躲開 */
   dodge: boolean;
   /** 以畫面外指示器自動前往寶箱、任務 NPC、金波利；避開催眠師 */
@@ -85,6 +91,7 @@ export const DEFAULT_SETTINGS: Settings = {
     dodge: true,
     lowHpRatio: 0.5,
     bossKite: true,
+    bossRange: 'far',
     autoContinue: true,
     jobChange: true,
     jobPath: 'first',

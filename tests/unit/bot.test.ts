@@ -206,6 +206,69 @@ describe('首領血條久不下降 → 依小地圖走向首領', () => {
   });
 });
 
+describe('首領戰距離：依小地圖拉回首領附近', () => {
+  // 先一般走位 30 秒學方向（按右 → 小地圖 +x、按上 → -y），再進首領戰（血條持續下降）
+  const fight = (bossRange: 'far' | 'melee') => {
+    let t = 0;
+    let p = { x: 100, y: 100 };
+    let boss: { x: number; y: number } | null = null;
+    let bar = 0;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'flower', bossRange },
+      { keyboard, now: () => t, bossBar: () => bar, readMinimap: () => ({ player: { ...p }, boss: boss && { ...boss } }) },
+    );
+    const run = (ms: number, move = true) => {
+      for (let e = 0; e < ms; e += 100) {
+        t += 100;
+        if (boss) bar = Math.max(0.0001, bar - 0.00001);
+        bot.tick();
+        const held = bot.state.dirs;
+        const hx = (held.includes('right') ? 1 : 0) - (held.includes('left') ? 1 : 0);
+        const hy = (held.includes('up') ? 1 : 0) - (held.includes('down') ? 1 : 0);
+        const hn = Math.hypot(hx, hy) || 1;
+        if (move) p = { x: p.x + (hx / hn) * 0.3, y: p.y - (hy / hn) * 0.3 };
+      }
+    };
+    run(30000);
+    const startBoss = (dx: number) => {
+      boss = { x: p.x + dx, y: p.y };
+      bar = 0.5;
+    };
+    return { bot, run, startBoss, setBoss: (dx: number) => (boss = { x: p.x + dx, y: p.y }) };
+  };
+
+  it('近戰：首領在遠處 → 走過去（chase）；貼到旁邊 → 原地小圈（melee），不繞大圈', () => {
+    const { bot, run, startBoss, setBoss } = fight('melee');
+    startBoss(-40);
+    run(2000, false);
+    expect(bot.state.boss).toBe(true);
+    expect(bot.state.activity).toBe('chase');
+    expect(bot.state.dirs).toContain('left');
+    setBoss(-1);
+    run(1000, false);
+    expect(bot.state.activity).toBe('melee');
+  });
+
+  it('遠距：在射程內照常大圈風箏；繞太遠（超過 10px）→ 走回去，回到 6px 內再風箏', () => {
+    const { bot, run, startBoss, setBoss } = fight('far');
+    startBoss(-5);
+    run(2000, false);
+    expect(bot.state.boss).toBe(true);
+    expect(bot.state.activity).toBe('kite');
+    setBoss(-30);
+    run(1000, false);
+    expect(bot.state.activity).toBe('chase');
+    expect(bot.state.dirs).toContain('left');
+    setBoss(-8); // 還沒回到 6px 內 → 繼續走回去（遲滯）
+    run(1000, false);
+    expect(bot.state.activity).toBe('chase');
+    setBoss(-3);
+    run(1000, false);
+    expect(bot.state.activity).toBe('kite');
+  });
+});
+
 describe('畫面上看得到 MVP 入口名稱 → 就算時鐘讀成沒停也走過去', () => {
   it('亮色地圖時鐘讀錯（一直在跳）＋入口名稱在畫面左邊 → 走向入口（實機 Ice Cave「傳送門：Ktullanux」就在畫面上卻一直撿東西 / 走位）', () => {
     let t = 0;
