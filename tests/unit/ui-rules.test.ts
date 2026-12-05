@@ -531,6 +531,31 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a?.x).toBeCloseTo(0.74, 2);
   });
 
+  it('任務視窗兩顆都沾到藍框時，點藍框最完整的「我來幫忙！」（實機 kh_dun01：「先不要」上左右三邊也有藍 → 一直拒絕任務、視窗反覆跳出）', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const regions = [
+      { kind: 'panel' as const, x0: 0.212, y0: 0.017, x1: 0.787, y1: 0.983, fill: 0.81, luma: 245 },
+      { kind: 'button' as const, x0: 0.645, y0: 0.931, x1: 0.694, y1: 0.969, fill: 0.34, luma: 255 },
+      { kind: 'button' as const, x0: 0.706, y0: 0.931, x1: 0.78, y1: 0.969, fill: 0.42, luma: 255 },
+    ];
+    const blue = (x: number, y: number) => f.data.set([84, 140, 242, 255], (y * 640 + x) * 4);
+    // 「我來幫忙！」：四邊完整焦點框
+    {
+      const [bx0, bx1, by0, by1] = [Math.round(0.706 * 640), Math.round(0.78 * 640), Math.round(0.931 * 291), Math.round(0.969 * 291)];
+      for (let y = by0 - 2; y <= by1 + 1; y++)
+        for (let x = bx0 - 2; x <= bx1 + 1; x++) if (x < bx0 || x >= bx1 || y < by0 || y >= by1) blue(x, y);
+    }
+    // 「先不要」：上、左、右沾到一些藍（約 25%），下緣沒有
+    {
+      const [bx0, bx1, by0, by1] = [Math.round(0.645 * 640), Math.round(0.694 * 640), Math.round(0.931 * 291), Math.round(0.969 * 291)];
+      for (let x = bx0; x < bx1; x++) blue(x, by0 - 1);
+      for (let y = by0; y < by1; y++) (blue(bx0 - 1, y), blue(bx1, y));
+    }
+    const a = decideByLayout(f, regions);
+    expect(a?.kind).toBe('dialog');
+    expect(a?.x).toBeCloseTo(0.743, 2);
+  });
+
   it('初始技能 2×2 選項格：點色帶與眾不同的「上次選擇」那張', () => {
     const f = draw(GRASS, [
       { x0: 0.31, y0: 0.22, x1: 0.69, y1: 0.78, fill: PANEL },

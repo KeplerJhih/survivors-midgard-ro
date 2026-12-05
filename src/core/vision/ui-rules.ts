@@ -461,8 +461,9 @@ function decideCore(
   const tallBox = regions.find((r) => isWide(r) && rh(r) >= 0.7 && Math.abs(cx(r) - 0.5) < 0.06);
   if (tallBox && rightAligned(lowIn(tallBox), tallBox)) {
     // 任務視窗：點有焦點藍框的那顆（「我來幫忙！」），切不出焦點就點最右邊那顆
+    // 兩顆都像有焦點時取藍框最完整的（實機 kh_dun01：「先不要」上左右也沾到藍 → 取第一顆就一直拒絕任務）
     const low = lowIn(tallBox).sort((a, b) => a.x0 - b.x0);
-    const pick = low.find((b) => hasFocusFrame(f, b)) ?? low[low.length - 1]!;
+    const pick = low.filter((b) => hasFocusFrame(f, b)).sort((a, b) => focusScore(f, b) - focusScore(f, a))[0] ?? low[low.length - 1]!;
     return tap('dialog', pick);
   }
   const resultBox = tallBox;
@@ -621,6 +622,15 @@ function decideCore(
  */
 /** 按鈕外框（往外 1~3px）有 Godot 焦點藍框 (b ≥ 150、b-r ≥ 40、b-g ≥ 20) */
 function hasFocusFrame(f: Frame, r: Region): boolean {
+  return focusSides(f, r).filter((v) => v >= 0.15).length >= 3;
+}
+
+/** 四邊藍框比例的總和（多顆都像有焦點時比較誰的框最完整） */
+function focusScore(f: Frame, r: Region): number {
+  return focusSides(f, r).reduce((a, b) => a + b, 0);
+}
+
+function focusSides(f: Frame, r: Region): number[] {
   const { width: W, height: H, data } = f;
   const x0 = Math.round(r.x0 * W), x1 = Math.round(r.x1 * W), y0 = Math.round(r.y0 * H), y1 = Math.round(r.y1 * H);
   // 四邊分開算，至少 3 邊有藍框才算：相鄰按鈕的焦點框會落在這顆的外圈一側
@@ -637,8 +647,7 @@ function hasFocusFrame(f: Frame, r: Region): boolean {
     for (let x = x0; x < x1; x++) (at(0, x, y0 - d), at(1, x, y1 - 1 + d));
     for (let y = y0; y < y1; y++) (at(2, x0 - d, y), at(3, x1 - 1 + d, y));
   }
-  const lit = side.filter((n, k) => tot[k]! > 0 && n >= 0.15 * tot[k]!).length;
-  return lit >= 3;
+  return side.map((n, k) => (tot[k]! > 0 ? n / tot[k]! : 0));
 }
 
 function focusedButton(f: Frame, regions: Region[]): { x: number; y: number } | null {
