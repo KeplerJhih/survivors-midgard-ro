@@ -814,6 +814,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       log?.debug('config', next);
     },
     holdAtResult(on) {
+      // 外部監看會一直重複呼叫：值沒變就不重設等待計時（實機：每 150ms 歸零，剩的帶不了時永遠停不住）
+      if (!!state.holdAtResult === on) return;
       state.holdAtResult = on;
       holdIdleSince = null;
       if (!on) state.heldAtResult = false;

@@ -2051,6 +2051,26 @@ describe('結算頁停住（holdAtResult）', () => {
     expect(taps).not.toContain('0.6,0.55');
     expect(bot.state.heldAtResult).toBe(true);
   });
+  it('外部監看每次都呼叫 holdAtResult(true)：剩的帶不了時仍會停住（實機 kh_dun01：帶 1 件後紫色分頁是空的，等不到 3 秒、一直卡在結算頁）', () => {
+    let t = 0;
+    const store = { v: true };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () => ({ kind: 'result', x: 0.47, y: 0.93, keep: [{ x: 0.48, y: 0.8, w: 0.033 }], keepTabs: [{ x: 0.45, y: 0.69, pressed: true }] }),
+        pointer: { tap: async () => {} },
+      },
+    );
+    for (; t < 60000 && !bot.state.heldAtResult; t += 150) {
+      bot.holdAtResult(true);
+      bot.tick();
+    }
+    expect(bot.state.heldAtResult).toBe(true);
+  });
   it('沒打倒 MVP：一進結算頁就停住', () => {
     const { taps, bot } = run(false);
     expect(taps).toEqual([]);
