@@ -880,6 +880,9 @@ function optionGrid(f: Frame, regions: Region[], buttons: Region[]): Region | nu
         // 選項卡在畫面中段（實機初始技能卡上緣約 0.3）；底部 HUD 帶（搖桿 / 技能列一帶）的亮塊不是
         // （實機 Rachel Sanctuary 巢穴：點了 → 當成新局，「打倒過 MVP」被重設）
         r.y0 < 0.75 &&
+        // 貼著畫面頂端的是 HUD（左上基本資訊、MVP 血條面板，上緣約 0.014）
+        // （實機 kh_dun01：基本資訊與旁邊兩塊頂端面板大小相近 → 判成選技能 @0.094,0.093）
+        r.y0 >= 0.1 &&
         !buttons.some((b) => inside(b, r, 0.005)),
     );
     const ref = opts[0];

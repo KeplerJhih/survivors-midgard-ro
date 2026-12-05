@@ -586,6 +586,24 @@ describe('decideByLayout（結構判斷）', () => {
     expect(decideByLayout(f, regions)?.kind).not.toBe('start-skill');
   });
 
+  it('貼著畫面頂端的 HUD 面板（基本資訊、MVP 血條等）不是 2×2 選項格（實機 kh_dun01：判成選技能 @0.094,0.093）', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number): Region => ({ kind, x0, y0, x1, y1, fill, luma: 240 });
+    const regions = [
+      R('panel', 0.008, 0.014, 0.18, 0.172, 0.562),
+      R('panel', 0.181, 0.014, 0.311, 0.192, 0.61),
+      R('panel', 0.494, 0.014, 0.659, 0.158, 0.678),
+      R('other', 0, 0.014, 0.914, 0.969, 0.371),
+      R('other', 0.869, 0.045, 0.992, 0.34, 0.382),
+      R('other', 0.327, 0.052, 0.384, 0.265, 0.282),
+      R('other', 0, 0.113, 0.041, 0.515, 0.344),
+      R('other', 0.341, 0.271, 0.414, 0.381, 0.549),
+      R('other', 0.417, 0.271, 0.458, 0.381, 0.474),
+      R('other', 0.917, 0.56, 0.981, 0.684, 0.759),
+    ];
+    expect(decideByLayout(f, regions)?.kind).not.toBe('start-skill');
+  });
+
   it('結算頁一排 3 個統計面板不是選技能', () => {
     const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
     const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number): Region => ({ kind, x0, y0, x1, y1, fill, luma: 240 });
