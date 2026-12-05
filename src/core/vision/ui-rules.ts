@@ -374,6 +374,28 @@ function decideCore(
     }
   }
 
+  // 只切出一張卡：右卡（或左卡）跟背景同色切不出來 → 左卡的「接受這條路」被當成一般視窗主按鈕，路線選反
+  // （實機 kh_dun01 1080×491：只切出左卡，點了 Hel）。卡片佔大視窗下半部約一半寬、底部有按鈕、貼著視窗左緣或右緣
+  // → 另一張卡在鏡像位置
+  for (const card of boxes) {
+    const outer = regions.find(
+      (o) => o !== card && (o.kind === 'panel' || o.kind === 'card') && inside(card, o, 0.01) && rh(o) >= 0.5 &&
+        Math.abs(cx(o) - 0.5) < 0.06,
+    );
+    if (!outer) continue;
+    const half = rw(card) / rw(outer);
+    if (half < 0.4 || half > 0.6) continue;
+    if (card.y0 < outer.y0 + 0.35 * rh(outer) || outer.y1 - card.y1 > 0.05) continue;
+    const onLeft = card.x0 - outer.x0 < 0.02;
+    const onRight = outer.x1 - card.x1 < 0.02;
+    if (onLeft === onRight) continue;
+    const btn = buttons.find((x) => inside(x, card, 0.01) && cy(x) >= card.y1 - 0.25 * rh(card));
+    if (!btn) continue;
+    const mirror = outer.x0 + outer.x1 - cx(card);
+    const [lx, rx] = onLeft ? [cx(card), mirror] : [mirror, cx(card)];
+    return { kind: 'corrupt', x: opts.corruptPick === 'left' ? lx : rx, y: cy(btn) };
+  }
+
   // ---- 轉職（Base Lv 20）----
   const job = jobChange(regions, opts.jobPath === 'second' ? 1 : 0);
   if (job) return { kind: 'job', ...job };

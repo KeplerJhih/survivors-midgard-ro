@@ -130,6 +130,30 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a.y).toBeCloseTo(0.83, 1);
   });
 
+  describe('腐化寶箱只切出一張卡（實機 kh_dun01 1080×491：右卡沒切出來，左卡按鈕被當成一般視窗主按鈕 → 選了 Hel）', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number): Region => ({ kind, x0, y0, x1, y1, fill, luma: 240 });
+    const regions = [
+      R('panel', 0.228, 0.017, 0.77, 0.983, 0.598),
+      R('panel', 0.008, 0.034, 0.18, 0.172, 0.587),
+      R('other', 0.873, 0.045, 0.992, 0.34, 0.409),
+      R('panel', 0.234, 0.447, 0.494, 0.973, 0.75),
+      R('other', 0.878, 0.553, 1, 0.684, 0.342),
+      R('button', 0.244, 0.914, 0.484, 0.952, 0.823),
+    ];
+    it('路線天堂 → 點鏡像位置的右卡（Valhalla）', () => {
+      const a = decideByLayout(f, regions, undefined, { corruptPick: 'right' });
+      expect(a?.kind).toBe('corrupt');
+      expect(a?.x).toBeCloseTo(0.634, 2);
+      expect(a?.y).toBeCloseTo(0.933, 2);
+    });
+    it('路線尼福爾海姆 → 點切出來的左卡（Hel）', () => {
+      const a = decideByLayout(f, regions, undefined, { corruptPick: 'left' });
+      expect(a?.kind).toBe('corrupt');
+      expect(a?.x).toBeCloseTo(0.364, 2);
+    });
+  });
+
   it('倉庫已滿的替換視窗（小面板內一大格物品＋右下兩顆按鈕）→ 點左邊的取消', () => {
     const boxes: { x0: number; y0: number; x1: number; y1: number; fill: RGB; border?: RGB }[] = [
       { x0: 0.31, y0: 0.29, x1: 0.69, y1: 0.7, fill: PANEL },
