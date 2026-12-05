@@ -628,6 +628,22 @@ describe('decideByLayout（結構判斷）', () => {
     expect(decideByLayout(f, regions)?.kind).not.toBe('start-skill');
   });
 
+  it('場景裡大小相近、但不同列也不同欄的兩塊亮地板不是 2×2 選項格（實機 kh_dun01：判成選技能 @0.514,0.271）', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number): Region => ({ kind, x0, y0, x1, y1, fill, luma: 240 });
+    const regions = [
+      R('panel', 0.008, 0.038, 0.18, 0.172, 0.58),
+      R('other', 0.869, 0.045, 0.992, 0.34, 0.419),
+      R('other', 0, 0.172, 0.595, 1, 0.331),
+      R('panel', 0.256, 0.172, 0.439, 0.299, 0.734),
+      R('panel', 0.452, 0.172, 0.577, 0.371, 0.584),
+      R('other', 0.509, 0.419, 0.603, 0.598, 0.428),
+      R('other', 0.175, 0.426, 0.272, 0.557, 0.411),
+      R('panel', 0.025, 0.718, 0.122, 0.935, 0.61),
+    ];
+    expect(decideByLayout(f, regions)?.kind).not.toBe('start-skill');
+  });
+
   it('結算頁一排 3 個統計面板不是選技能', () => {
     const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
     const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number): Region => ({ kind, x0, y0, x1, y1, fill, luma: 240 });

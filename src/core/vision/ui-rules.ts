@@ -909,7 +909,10 @@ function optionGrid(f: Frame, regions: Region[], buttons: Region[]): Region | nu
     );
     const ref = opts[0];
     if (!ref) continue;
-    const same = opts.filter((r) => Math.abs(rw(r) - rw(ref)) <= 0.03 && Math.abs(rh(r) - rh(ref)) <= 0.03);
+    const sized = opts.filter((r) => Math.abs(rw(r) - rw(ref)) <= 0.03 && Math.abs(rh(r) - rh(ref)) <= 0.03);
+    // 選項卡排成格子：每張都至少跟另一張同列或同欄。場景裡大小相近的亮地板位置錯開
+    // （實機 kh_dun01：中上與左下兩塊地板被當成選項格 @0.514,0.271）
+    const same = sized.filter((r) => sized.some((o) => o !== r && (Math.abs(cy(o) - cy(r)) < 0.05 || Math.abs(cx(o) - cx(r)) < 0.05)));
     if (same.length < 2) continue;
     const ordered = [...same].sort((a, b) => (Math.abs(cy(a) - cy(b)) > 0.05 ? cy(a) - cy(b) : cx(a) - cx(b)));
     const bands = ordered.map((r) => topBand(f, r));
