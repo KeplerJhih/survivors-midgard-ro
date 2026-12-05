@@ -68,6 +68,8 @@ export interface BotState {
   sync?: string;
   /** 除錯：最近一次辨識到視窗卻不處理的原因 */
   screenGate?: { kind: string; running: boolean; town: boolean; hudResult: boolean; muted: boolean; sync: boolean };
+  /** 除錯：首領戰距離控制的依據（小地圖有沒有首領紅點、方向學會了沒、離首領幾 px） */
+  bossNav?: { dot: boolean; cal: boolean; d: number | null };
   /** 距上次讀到小地圖幾毫秒（除錯用） */
   mmAge: number;
   /** 最近 10 次視窗處理（除錯用：辨識成什麼、點哪裡、怎麼點） */
@@ -694,25 +696,30 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
    * 25 秒還沒成功（走不到、站不準）就放棄這座 60 秒。
    */
   /**
-   * 首領戰距離控制（小地圖讀得到首領紅點、方向學會了才做；否則 null＝照大圈風箏，一般走位也在幫忙學方向）。
+   * 首領戰距離控制（小地圖讀得到首領紅點、方向學會了才能走向首領）。
    * 近戰（bossRange = melee）：走過去，貼到旁邊 → 原地小圈（邊走邊打、不離開攻擊範圍）。
+   *   紅點讀不到 / 方向還沒學會 → 也原地小圈，不退回大圈風箏（實機：大圈只有繞近時才打得到王）。
+   * 遠距：讀不到時 null＝照大圈風箏（一般走位也在幫忙學方向）。
    * 遠距：大圈風箏會越繞越遠打不到（使用者回報）→ 超過 FAR_LEASH_PX 先走回去，回到 FAR_RETURN_PX 內再風箏（遲滯，不在邊界來回切）
    */
   let farReturning = false;
   const bossMove = (t: number, elapsed: number): { kind: 'chase' | 'melee'; dirs: Dir[] } | null => {
     const m = mmLast;
-    if (!m?.boss || t - mmSeenAt > 1500 || !navigator.calibrated) {
+    const dot = !!m?.boss && t - mmSeenAt <= 1500;
+    state.bossNav = { dot, cal: navigator.calibrated, d: dot ? Math.round(Math.hypot(m!.boss!.x - m!.player.x, m!.boss!.y - m!.player.y) * 10) / 10 : null };
+    if (!dot || !m?.boss || !navigator.calibrated) {
       farReturning = false;
-      return null;
+      return config.bossRange === 'melee' ? { kind: 'melee', dirs: moves.melee(elapsed) } : null;
     }
+    const boss = m.boss;
     if (config.bossRange === 'melee') {
-      const dirs = navigator.steer(m.player, m.boss, MELEE_ARRIVE_PX);
+      const dirs = navigator.steer(m.player, boss, MELEE_ARRIVE_PX);
       return dirs ? { kind: 'chase', dirs } : { kind: 'melee', dirs: moves.melee(elapsed) };
     }
-    const d = Math.hypot(m.boss.x - m.player.x, m.boss.y - m.player.y);
+    const d = Math.hypot(boss.x - m.player.x, boss.y - m.player.y);
     if (d > FAR_LEASH_PX) farReturning = true;
     if (!farReturning) return null;
-    const dirs = navigator.steer(m.player, m.boss, FAR_RETURN_PX);
+    const dirs = navigator.steer(m.player, boss, FAR_RETURN_PX);
     if (!dirs) farReturning = false;
     return dirs ? { kind: 'chase', dirs } : null;
   };

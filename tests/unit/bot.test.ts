@@ -250,6 +250,20 @@ describe('首領戰距離：依小地圖拉回首領附近', () => {
     expect(bot.state.activity).toBe('melee');
   });
 
+  it('近戰：小地圖看不到首領紅點 → 原地小圈（melee），不繞大圈風箏', () => {
+    let t = 0;
+    let bar = 0.5;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, bossRange: 'melee' },
+      { keyboard, now: () => t, bossBar: () => bar, readMinimap: () => ({ player: { x: 100, y: 100 }, boss: null }) },
+    );
+    for (; t < 3000; t += 100) (bar -= 0.00001), bot.tick();
+    expect(bot.state.boss).toBe(true);
+    expect(bot.state.activity).toBe('melee');
+    expect(bot.state.bossNav).toEqual({ dot: false, cal: false, d: null });
+  });
+
   it('遠距：在射程內照常大圈風箏；繞太遠（超過 10px）→ 走回去，回到 6px 內再風箏', () => {
     const { bot, run, startBoss, setBoss } = fight('far');
     startBoss(-5);
