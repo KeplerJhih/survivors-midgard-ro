@@ -145,10 +145,12 @@ function hubMenu(regions: Region[], aspect: number): boolean {
     const spread = (v: number[]) => Math.max(...v) / Math.min(...v);
     return icons.some((a) => {
       const col = icons.filter((b) => Math.abs(cx(b) - cx(a)) <= 0.015).sort((x, y) => rh(x) - rh(y));
-      // 依高度排序後取連續 4 格，寬、高都要等大
+      // 依高度排序後取連續 4 格，寬、高都要等大，而且從上排到下佔面板高度 ≥ 40%（選單列幾乎跟面板一樣高）。
+      // 實機 Rachel Sanctuary（1080×491）腐化寶箱左上角的台階：5 塊差不多大、斜排在面板最上面 0~0.24 → 被當成主選單
       return col.some((_, i) => {
         const four = col.slice(i, i + 4);
-        return four.length === 4 && spread(four.map(rh)) <= 1.5 && spread(four.map(rw)) <= 1.5;
+        if (four.length < 4 || spread(four.map(rh)) > 1.5 || spread(four.map(rw)) > 1.5) return false;
+        return Math.max(...four.map((r) => r.y1)) - Math.min(...four.map((r) => r.y0)) >= 0.4 * rh(p);
       });
     });
   });

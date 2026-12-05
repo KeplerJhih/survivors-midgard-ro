@@ -1244,6 +1244,19 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     expect(decideByLayout(draw([200, 200, 205], [], 291), live)?.kind).not.toBe('hub');
   });
 
+  it('腐化寶箱視窗左上角的台階（差不多大、斜排在面板最上面）不是城鎮主選單（實機 Rachel Sanctuary 1080×491：外掛停住不選路）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('other', 0.228, 0.017, 0.77, 0.983, 0.45, 220),
+      R('button', 0.202, 0, 0.234, 0.038, 0.7, 193),
+      R('other', 0.194, 0.034, 0.225, 0.082, 0.71, 194),
+      R('other', 0.186, 0.093, 0.209, 0.134, 0.54, 196),
+      R('button', 0.181, 0.144, 0.214, 0.186, 0.83, 197),
+      R('other', 0.172, 0.186, 0.208, 0.241, 0.46, 198),
+    ];
+    expect(decideByLayout(draw([200, 200, 205], [], 291), regions)?.kind).not.toBe('hub');
+  });
+
   it('畫面底部 HUD 帶的兩塊等大亮面板不是初始技能卡（實機 Rachel Sanctuary 巢穴：點了 → 「打倒過 MVP」被當新局重設）', () => {
     const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
     const regions: Region[] = [
