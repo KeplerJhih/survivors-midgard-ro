@@ -902,6 +902,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         keepForfeit = true;
       }
       // 只有新的取樣才交給處理器（它要求「連續 2 次獨立取樣」成立才點，避免同一份快取被重複計數）
+      // 倉庫已滿的替換視窗只會在結算頁帶物品時跳出：這局還沒看過結算頁就是誤判
+      // （實機 Rachel 巢穴：亮地板與拱柱被認成替換視窗 → 整局標成倉庫已滿，結算頁免費 3 件一件都沒帶）
+      if (seen?.kind === 'storage-full' && resultFirstAt === null) seen = null;
       const act = sense.screen.fresh && !deps.gameSync?.busy ? screens.update(seen, t) : null;
       // 結算頁剛出現時物品格還在進場動畫：同一位置先只切出 1 格（實機第一下點在 0.55,0.80，之後才是 12~17 格那排）
       // → 要帶物品時，格數連續兩次取樣相同才開始點

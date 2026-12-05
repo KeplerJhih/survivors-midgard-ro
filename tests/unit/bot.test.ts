@@ -2818,6 +2818,34 @@ describe('倉庫已滿', () => {
   });
 });
 
+describe('倉庫已滿誤判', () => {
+  it('對局中（還沒看過結算頁）認成替換視窗 → 不理；之後的結算頁照樣帶 3 件（實機 Rachel 巢穴：結算頁一件都沒帶）', () => {
+    let t = 0;
+    let stage: 'play' | 'result' = 'play';
+    const taps: string[] = [];
+    const store = { v: true };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true },
+      {
+        keyboard,
+        now: () => t,
+        wonMvp: { get: () => store.v, set: (v) => void (store.v = v) },
+        detectScreen: () =>
+          stage === 'play'
+            ? { kind: 'storage-full', x: 0.71, y: 0.24 }
+            : { kind: 'result', x: 0.47, y: 0.94, keep: [0.3, 0.34, 0.38].map((x) => ({ x, y: 0.75, w: 0.033 })), keepTabs: [{ x: 0.45, y: 0.69, pressed: true }] },
+        pointer: { tap: async (x, y) => void taps.push(`${x},${y}`) },
+      },
+    );
+    for (; t < 5000; t += 250) bot.tick();
+    expect(taps).not.toContain('0.71,0.24');
+    stage = 'result';
+    for (; t < 45000; t += 250) bot.tick();
+    expect(taps.filter((p) => p.endsWith(',0.75')).length).toBe(3);
+  });
+});
+
 describe('一般走位撞牆', () => {
   it('按著方向鍵小地圖位置 2 秒沒動 → 轉 90° 繞路', () => {
     let t = 0;
