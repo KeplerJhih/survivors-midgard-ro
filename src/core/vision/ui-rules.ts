@@ -384,8 +384,8 @@ function decideCore(
   const bigPanels = regions.filter((r) => rw(r) * rh(r) >= 0.2);
   // 升級 2~4 張；初始技能最多 6 張（遊戲 v0.3.0 實機 智者：一排 6 張，其中一張只切出下半部的按鈕 → 原本上限 4 張、認不出來，卡在選技能）
   // 初始技能卡也可能切成近正方形的 panel（實機 kh_dun01 1080×491：6 張都是 panel → 認不出、卡在選技能）。
-  // panel 排要 5~6 個才算：結算頁的統計面板也是一排 3 個 panel
-  const cardRow = [...rows(cards, 0.05, 0.12).filter((g) => g.length >= 2), ...rows(panels, 0.05, 0.12).filter((g) => g.length >= 5)]
+  // panel 排要 5~6 個才算：結算頁的統計面板也是一排 3 個 panel；每個要夠大（左上 HUD 小圖示排曾被判成選技能）
+  const cardRow = [...rows(cards, 0.05, 0.12).filter((g) => g.length >= 2), ...rows(panels, 0.05, 0.12).filter((g) => g.length >= 5 && g.every((c) => rw(c) >= 0.08 && rh(c) >= 0.15))]
     .filter((g) => g.length <= 6)
     .filter((g) => bigPanels.some((p) => g.every((c) => inside(c, p, 0.03))))
     // 卡片彼此相鄰（間距 ≤ 1.5 張卡寬）：實機結算頁開了「傷害詳情」小視窗，左右兩邊露出的面板邊被當成兩張卡一直點。

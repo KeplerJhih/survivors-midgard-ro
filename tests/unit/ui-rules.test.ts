@@ -576,6 +576,16 @@ describe('decideByLayout（結構判斷）', () => {
     expect(a?.x).toBeCloseTo(0.134, 2);
   });
 
+  it('左上 HUD 一排小面板（被大色塊包住）不是選技能（實機 kh_dun01：判成選技能 @0.094,0.086）', () => {
+    const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number): Region => ({ kind, x0, y0, x1, y1, fill, luma: 240 });
+    const regions = [
+      R('other', 0.0, 0.03, 0.6, 0.6, 0.4),
+      ...[0.01, 0.045, 0.08, 0.115, 0.15].map((x) => R('panel', x, 0.06, x + 0.03, 0.11, 0.8)),
+    ];
+    expect(decideByLayout(f, regions)?.kind).not.toBe('start-skill');
+  });
+
   it('結算頁一排 3 個統計面板不是選技能', () => {
     const f = { width: 640, height: 291, data: new Uint8ClampedArray(640 * 291 * 4) };
     const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number): Region => ({ kind, x0, y0, x1, y1, fill, luma: 240 });
