@@ -168,6 +168,8 @@ const SEARCH_OUT_MS = 900;
 const SEARCH_SEG_MS = 600;
 /** 入口指示圓盤短暫消失時沿最後方向走多久 */
 const POINTER_COAST_MS = 3000;
+/** 看過 MVP 頭像圓盤（入口）後這段時間內不追沒頭像的大圓盤（任務「!」）：頭像圓盤會閃一兩筆 */
+const FACE_HOLD_MS = 3000;
 const MINIMAP_STUCK_MS = 2000;
 /** 找出口時小地圖位置這麼久沒動才繞路（平常不繞：轉 90° 可能擦過因果路線傳送門） */
 const EXIT_STUCK_MS = 5000;
@@ -513,7 +515,13 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         if (!list) return null;
         // 入口 / 出口指示圓盤只畫在畫面邊緣（ui/chest_pointer.gd）→ 畫面中間的大圓盤不算
         // （實機 Ant Hell：入口光就在畫面上，紅色海星怪、任務「!」被當成指示圓盤，方向亂跳、繞了 2 分鐘才進入口）
-        return steerToIndicator(list.filter((i) => i.size >= LARGE_DISC && !i.inner).map((i) => ({ ...i, kind: 'target' as const })));
+        const big = list.filter((i) => i.size >= LARGE_DISC && !i.inner);
+        // 有 MVP 頭像的圓盤＝入口：只追它。任務「!」圓盤一樣大，原本挑「最近的」→ 兩個在畫面上下兩側時距離互有消長、
+        // 頭像圓盤偶爾沒認到 → 方向上下來回切，3 分鐘走不到入口（實機 崑崙地下城：入口左上、任務「!」右下）
+        const faces = big.filter((i) => i.face);
+        if (faces.length) faceSeenAt = now();
+        const pick = faces.length ? faces : now() - faceSeenAt < FACE_HOLD_MS ? [] : big;
+        return steerToIndicator(pick.map((i) => ({ ...i, kind: 'target' as const })));
       },
       null as Dir[] | null,
     ),
@@ -707,6 +715,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
    * 遠距：大圈風箏會越繞越遠打不到（使用者回報）→ 超過 FAR_LEASH_PX 先走回去，回到 FAR_RETURN_PX 內再風箏（遲滯，不在邊界來回切）
    */
   let farReturning = false;
+  let faceSeenAt = -Infinity;
   const bossMove = (t: number, elapsed: number): { kind: 'chase' | 'melee'; dirs: Dir[] } | null => {
     const m = mmLast;
     const dot = !!m?.boss && t - mmSeenAt <= 1500;

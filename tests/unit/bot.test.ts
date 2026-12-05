@@ -330,6 +330,41 @@ describe('入口開著、地圖上有血條不動的小首領 → 走入口，�
   });
 });
 
+describe('入口開著、畫面邊緣同時有 MVP 頭像圓盤與任務「!」圓盤', () => {
+  it('只追有頭像的入口圓盤；頭像圓盤閃掉一兩筆時不改追任務圓盤（實機 崑崙地下城：上下來回切、3 分鐘走不到入口）', () => {
+    let t = 0;
+    let faceVisible = true;
+    let digit = 0;
+    let ticking = true;
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle' },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (ticking) digit++;
+          return glyph();
+        },
+        findIndicators: () => [
+          // 任務「!」圓盤在右下、比較近
+          { kind: 'target', x: 0.29, y: 0.27, icon: [200, 200, 200], size: 0.06 },
+          ...(faceVisible ? [{ kind: 'target' as const, x: -0.05, y: -0.4, icon: [0, 0, 0] as [number, number, number], size: 0.07, face: true }] : []),
+        ],
+      },
+    );
+    for (; t < 4000; t += 250) bot.tick(); // 時鐘在走
+    ticking = false; // 停住＝入口開著
+    for (; t < 12000; t += 250) bot.tick();
+    expect(bot.state.activity).toBe('enter');
+    expect(bot.state.dirs).toEqual(['up']);
+    faceVisible = false; // 頭像圓盤閃掉
+    for (let e = 0; e < 1500; e += 250) (t += 250), bot.tick();
+    expect(bot.state.dirs).toEqual(['up']);
+  });
+});
+
 describe('MVP 巢穴：勝利後走淡藍出口，不走金色因果路線', () => {
   it('時間停住期間打過首領 → 改用出口方向；沒打過首領（入口）→ 用入口光方向', () => {
     let t = 0;
