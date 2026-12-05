@@ -1219,10 +1219,12 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 卡 2 分鐘以上）→ 位置 10 秒都在小範圍內 → 退後 1.2 秒、再往側邊 2.5 秒（左右輪流），之後交回原本的走法
       while (escapeQueue.length && t >= escapeQueue[0]!.until) escapeQueue.shift();
       if (activity !== 'enter') escapeQueue = [];
-      // 只在朝明確目標走時（名稱 / 指示圓盤 / 入口光 / 找出口）；回入口位置、繞圈找入口本來就在原地附近，不算卡住
+      // 只在朝明確目標走時（名稱 / 指示圓盤 / 入口光 / 回入口位置 / 找出口）；繞圈找入口本來就在原地附近，不算卡住。
+      // 回入口位置（home）：到了就改繞圈，所以 10 秒還在 home 又沒離開原地＝被擋住
+      // （實機 崑崙地下城：入口名稱被角色光效蓋住認不到 → 走回入口位置，被石柱擋住推了好幾分鐘）
       else if (
         !escapeQueue.length && want.length && t - mmSeenAt < 1000 && t - escAnchorAt >= ESCAPE_MS &&
-        (exitHold || /^(label|pointer|glow)/.test(state.enterSrc))
+        (exitHold || /^(label|pointer|glow|home)/.test(state.enterSrc))
       ) {
         escapeCw = !escapeCw;
         const back = want.map((d) => TURN.cw[TURN.cw[d]]);

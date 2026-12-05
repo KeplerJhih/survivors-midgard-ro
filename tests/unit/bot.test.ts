@@ -1181,6 +1181,55 @@ describe('入口被一圈障礙擋住', () => {
   });
 });
 
+describe('回入口位置被擋住', () => {
+  it('認不到入口、走回入口位置，小地圖 10 秒都沒動 → 退後再往側邊繞（實機 崑崙地下城：被石柱擋住推了好幾分鐘）', () => {
+    let t = 0;
+    let digit = 0;
+    let frozenClock = false;
+    let blocked = false;
+    let p = { x: 100, y: 100 };
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'flower' },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (!frozenClock) digit++;
+          return glyph();
+        },
+        readMinimap: () => ({ player: { ...p }, boss: null, altars: [] }),
+      },
+    );
+    const step = () => {
+      t += 100;
+      bot.tick();
+      if (blocked) return;
+      const held = bot.state.dirs;
+      const hx = (held.includes('right') ? 1 : 0) - (held.includes('left') ? 1 : 0);
+      const hy = (held.includes('up') ? 1 : 0) - (held.includes('down') ? 1 : 0);
+      const hn = Math.hypot(hx, hy) || 1;
+      p = { x: p.x + (hx / hn) * 0.3, y: p.y - (hy / hn) * 0.3 };
+    };
+    while (t < 30000) step(); // 一般走位學方向
+    frozenClock = true; // 入口開了：記下入口位置
+    for (let e = 0; e < 3000; e += 100) step();
+    p = { x: p.x + 10, y: p.y }; // 被推到入口位置右邊 10px
+    blocked = true; // 之後被擋住、動不了
+    let run = 0;
+    let best = 0;
+    for (let e = 0; e < 20000; e += 100) {
+      step();
+      // 回入口位置的方向是往上（含左上 / 右上）→ 退後一定帶「下」
+      run = bot.state.dirs.includes('down') ? run + 1 : 0;
+      best = Math.max(best, run);
+    }
+    // 修正前 home 不算卡住：一直往上推，從不往下退
+    expect(best).toBeGreaterThanOrEqual(8);
+  });
+});
+
 describe('入口名稱時有時無', () => {
   it('名稱每 3 次取樣有 1 次被擋住 → 一直朝名稱方向走，不改去別的方向', () => {
     let t = 0;
