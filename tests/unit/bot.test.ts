@@ -1181,6 +1181,46 @@ describe('入口被一圈障礙擋住', () => {
   });
 });
 
+describe('兩個 MVP 入口同時開（畫面邊緣兩個頭像圓盤）', () => {
+  it('選定一個就一直追它，不因距離互換而來回跳（實機 時計塔：貓頭鷹男爵 / 公爵兩個入口）', () => {
+    let t = 0;
+    let digit = 0;
+    let ticking = true;
+    let k = 0;
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle' },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (ticking) digit++;
+          return glyph();
+        },
+        // 右上與左下各一個頭像圓盤，距離輪流變近
+        findIndicators: () => {
+          const near = (k++ >> 2) % 2 === 0;
+          return [
+            { kind: 'target', x: 0.3, y: near ? -0.25 : -0.4, icon: [0, 0, 0], size: 0.06, face: true },
+            { kind: 'target', x: -0.3, y: near ? 0.4 : 0.25, icon: [0, 0, 0], size: 0.06, face: true },
+          ];
+        },
+      },
+    );
+    for (; t < 4000; t += 250) bot.tick();
+    ticking = false;
+    for (; t < 8000; t += 250) bot.tick();
+    const seen = new Set<string>();
+    for (; t < 20000; t += 250) {
+      bot.tick();
+      if (bot.state.activity === 'enter') seen.add(bot.state.dirs.join('+'));
+    }
+    // 追哪一個都可以，但只能有一個方向（修正前右上 / 左下輪流）
+    expect(seen.size).toBe(1);
+  });
+});
+
 describe('入口指示圓盤消失（入口剛進畫面邊緣、名稱被切在外面）', () => {
   it('沿圓盤最後的方向繼續走 6 秒，不到 3 秒就改方向（實機 崑崙地下城：入口在上緣，上下來回好幾分鐘）', () => {
     let t = 0;
@@ -1281,6 +1321,33 @@ describe('一般移動被困住（使用者要求：移動卡住要能判斷）'
   it('一般走位：撞牆短繞路繞不出去、10 秒都在原地 → 退後再往側邊走一大段', () => {
     const { bot } = stuckRun({ mode: 'flower' });
     expect(bot.state.escapes ?? 0).toBeGreaterThanOrEqual(1);
+  });
+
+  it('連續被困住：每次往側邊走得更久（2.5 → 5 → 7.5 秒），才繞得過長牆（實機 時計塔：入口在牆後，脫困 9 次仍推同一面牆）', () => {
+    let t = 0;
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'flower' },
+      { keyboard, now: () => t, readMinimap: () => ({ player: { x: 100, y: 100 }, boss: null, altars: [] }) },
+    );
+    // 記下每次脫困時「側邊那段」連續按同一方向的長度
+    const sideRuns: number[] = [];
+    let prevEsc = 0;
+    let run = 0;
+    let last = '';
+    for (; t < 120000; t += 100) {
+      bot.tick();
+      const esc = bot.state.escapes ?? 0;
+      const d = bot.state.dirs.join('+');
+      run = d === last ? run + 1 : 1;
+      last = d;
+      if (esc !== prevEsc) sideRuns.push(0);
+      prevEsc = esc;
+      if (sideRuns.length) sideRuns[sideRuns.length - 1] = Math.max(sideRuns[sideRuns.length - 1]!, run);
+    }
+    expect(sideRuns.length).toBeGreaterThanOrEqual(3);
+    // 第 3 次連續脫困的側邊至少走 7 秒（修正前每次都是 2.5 秒）
+    expect(Math.max(...sideRuns.slice(0, 3))).toBeGreaterThanOrEqual(70);
   });
 
   it('近戰在首領旁小圈打：位置本來就不太動，不當成撞牆繞路、也不脫困（不把角色拉離首領）', () => {

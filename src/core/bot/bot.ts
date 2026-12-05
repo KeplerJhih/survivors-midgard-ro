@@ -160,6 +160,11 @@ const ESCAPE_MS = 10000;
 const ESCAPE_RADIUS_PX = 6;
 const ESCAPE_BACK_MS = 1200;
 const ESCAPE_SIDE_MS = 2500;
+/**
+ * 上次脫困後這段時間內又被困住＝連續脫困：側邊依序走 1、2、3、4 倍（左右輪流），到頂再從 1 倍開始。
+ * 實機 時計塔（1080×491）：入口在正上方、被長牆擋住，每次往側邊走 2.5 秒繞不過去，脫困 9 次仍推著同一面牆
+ */
+const ESCAPE_STREAK_MS = 30000;
 /** 小地圖上移動超過這麼多像素才算有在走；按著方向鍵 MINIMAP_STUCK_MS 都沒超過＝撞牆 */
 const MINIMAP_MOVE_PX = 2;
 /** 祭壇：小地圖上離祭壇中心這麼近就站著等觸發；多久沒成功就放棄 */
@@ -178,6 +183,8 @@ const POINTER_COAST_MS = 3000;
 const POINTER_LOST_COAST_MS = 6000;
 /** 看過 MVP 頭像圓盤（入口）後這段時間內不追沒頭像的大圓盤（任務「!」）：頭像圓盤會閃一兩筆 */
 const FACE_HOLD_MS = 3000;
+/** 多個入口圓盤時，這段時間內看過入口就沿用上次追的那個 */
+const FACE_STICKY_MS = 10000;
 const MINIMAP_STUCK_MS = 2000;
 /** 找出口時小地圖位置這麼久沒動才繞路（平常不繞：轉 90° 可能擦過因果路線傳送門） */
 const EXIT_STUCK_MS = 5000;
@@ -344,6 +351,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let escapeCw = false;
   /** 錨點設下後撞牆繞路的次數：一般走動（非走向入口）要真的撞過牆才算被困住，原地附近走位本身不算 */
   let detoursSinceAnchor = 0;
+  /** 連續脫困（上次脫困後 ESCAPE_STREAK_MS 內又被困住）的次數：側邊走得一次比一次遠 */
+  let escapeStreak = 0;
+  let lastEscapeAt = -Infinity;
   /** 祭壇：最近讀到的小地圖、目前要去的祭壇與放棄清單 */
   let mmLast: MinimapRead | null = null;
   /** 時間剛停住（入口剛開）時玩家在小地圖上的位置：入口一定生在這附近 4~6.5 單位內（mvp_raid.gd _portal_point） */
@@ -529,8 +539,20 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         const big = list.filter((i) => i.size >= LARGE_DISC && !i.inner);
         // 有 MVP 頭像的圓盤＝入口：只追它。任務「!」圓盤一樣大，原本挑「最近的」→ 兩個在畫面上下兩側時距離互有消長、
         // 頭像圓盤偶爾沒認到 → 方向上下來回切，3 分鐘走不到入口（實機 崑崙地下城：入口左上、任務「!」右下）
-        const faces = big.filter((i) => i.face);
-        if (faces.length) faceSeenAt = now();
+        let faces = big.filter((i) => i.face);
+        // 兩個以上的入口同時開（實機 時計塔：貓頭鷹男爵、貓頭鷹公爵兩個入口，一個右上一個左下）→
+        // 原本挑最近的，兩個距離隨移動互換 → 方向來回跳、哪個都走不到。看過入口後只追方向最接近上次那個的
+        if (faces.length > 1 && faceAngle !== null && now() - faceSeenAt < FACE_STICKY_MS) {
+          const ang = (i: { x: number; y: number }) => Math.atan2(-i.y, i.x);
+          const diff = (a: number) => Math.abs(Math.atan2(Math.sin(a - faceAngle!), Math.cos(a - faceAngle!)));
+          faces = [faces.reduce((a, b) => (diff(ang(a)) <= diff(ang(b)) ? a : b))];
+        }
+        if (faces.length) {
+          faceSeenAt = now();
+          // 單一圓盤時直接記；多個時記上面挑出的那個
+          const f = faces.length === 1 ? faces[0]! : faces.reduce((a, b) => (Math.hypot(a.x, a.y) <= Math.hypot(b.x, b.y) ? a : b));
+          faceAngle = Math.atan2(-f.y, f.x);
+        }
         const pick = faces.length ? faces : now() - faceSeenAt < FACE_HOLD_MS ? [] : big;
         return steerToIndicator(pick.map((i) => ({ ...i, kind: 'target' as const })));
       },
@@ -727,6 +749,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
    */
   let farReturning = false;
   let faceSeenAt = -Infinity;
+  /** 最近追的入口頭像圓盤方向（弧度）；多個入口時只追最接近它的那個 */
+  let faceAngle: number | null = null;
   const bossMove = (t: number, elapsed: number): { kind: 'chase' | 'melee'; dirs: Dir[] } | null => {
     const m = mmLast;
     const dot = !!m?.boss && t - mmSeenAt <= 1500;
@@ -1243,11 +1267,13 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
         (activity === 'enter' ? exitHold || /^(label|pointer|glow|home)/.test(state.enterSrc) : detoursSinceAnchor >= 2)
       ) {
         escapeCw = !escapeCw;
+        escapeStreak = t - lastEscapeAt < ESCAPE_STREAK_MS ? (escapeStreak % 4) + 1 : 1;
+        lastEscapeAt = t;
         const back = want.map((d) => TURN.cw[TURN.cw[d]]);
         const side = want.map((d) => TURN[escapeCw ? 'cw' : 'ccw'][d]);
         escapeQueue = [
           { dirs: back, until: t + ESCAPE_BACK_MS },
-          { dirs: side, until: t + ESCAPE_BACK_MS + ESCAPE_SIDE_MS },
+          { dirs: side, until: t + ESCAPE_BACK_MS + ESCAPE_SIDE_MS * escapeStreak },
         ];
         escAnchorAt = t;
         detoursSinceAnchor = 0;
