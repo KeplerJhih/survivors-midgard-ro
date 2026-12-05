@@ -365,50 +365,6 @@ describe('入口開著、畫面邊緣同時有 MVP 頭像圓盤與任務「!」�
   });
 });
 
-describe('入口開著：畫面邊緣的頭像圓盤與小地圖入口標記方向相反', () => {
-  it('改依小地圖走向入口（實機 天津地下城：跟著左上的頭像圓盤走，入口其實在右下，繞 3 分鐘）', () => {
-    let t = 0;
-    let digit = 0;
-    let ticking = true;
-    let p = { x: 100, y: 100 };
-    let portal: { x: number; y: number } | null = null;
-    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
-    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
-    const bot = createBot(
-      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle' },
-      {
-        keyboard,
-        now: () => t,
-        clockGlyph: () => {
-          if (ticking) digit++;
-          return glyph();
-        },
-        // 頭像圓盤在上方（不是這個入口）
-        findIndicators: () =>
-          ticking ? [] : [{ kind: 'target' as const, x: 0, y: -0.4, icon: [0, 0, 0] as [number, number, number], size: 0.07, face: true }],
-        readMinimap: () => ({ player: { ...p }, boss: null, portal: portal && { ...portal } }),
-      },
-    );
-    const step = () => {
-      bot.tick();
-      const held = bot.state.dirs;
-      const hx = (held.includes('right') ? 1 : 0) - (held.includes('left') ? 1 : 0);
-      const hy = (held.includes('up') ? 1 : 0) - (held.includes('down') ? 1 : 0);
-      const hn = Math.hypot(hx, hy) || 1;
-      // 按右 → 小地圖 +x、按上 → 小地圖 -y
-      p = { x: p.x + (hx / hn) * 0.3, y: p.y - (hy / hn) * 0.3 };
-    };
-    for (; t < 40000; t += 100) step(); // 時鐘在走：一般走位、學方向
-    ticking = false; // 停住＝入口開著；入口在小地圖上玩家正下方（畫面往下）
-    portal = { x: p.x, y: p.y + 40 };
-    for (const end = t + 8000; t < end; t += 100) step();
-    expect(bot.state.activity).toBe('enter');
-    expect(bot.state.enterSrc).toBe('mm');
-    expect(bot.state.dirs).toContain('down');
-    expect(bot.state.dirs).not.toContain('up');
-  });
-});
-
 describe('MVP 巢穴：勝利後走淡藍出口，不走金色因果路線', () => {
   it('時間停住期間打過首領 → 改用出口方向；沒打過首領（入口）→ 用入口光方向', () => {
     let t = 0;

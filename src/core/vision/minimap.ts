@@ -22,8 +22,6 @@ export interface MinimapRead {
   altars?: AltarMark[];
   /** 金波利（Golden Poring，限時 40 秒、會跑；抓到有大量 zeny 與金幣） */
   runner?: Point | null;
-  /** MVP 入口（開著時小地圖上的粉紅實心圓＋外環） */
-  portal?: Point | null;
 }
 
 /**
@@ -347,21 +345,6 @@ export function findRunner(f: Frame, sq: Square): Point | null {
   return best ? { x: best.x, y: best.y } : null;
 }
 
-/**
- * MVP 入口標記：粉紅實心圓＋外環（實機 天津地下城 3136 寬：外環 (128,64,96)、內圓 (176,112,128)~(192,128,144)）。
- * R 明顯大於 G、B 介於兩者之間 → 與玩家箭頭（純紅）、首領點（G≈B）、催眠師紫叉（B > R）都分得開。
- */
-const isPortalMark = (r: number, g: number, b: number) => r >= 110 && r - g >= 40 && b - g >= 15 && b <= r + 5;
-export function findPortalMark(f: Frame, sq: Square): Point | null {
-  const side = sq.x1 - sq.x0;
-  const inSq = (p: Point) => p.x >= sq.x0 && p.x <= sq.x1 && p.y >= sq.y0 && p.y <= sq.y1;
-  // 內圓直徑約 0.05 邊長（實機 3136 寬：小地圖邊長約 260px、內圓約 14px）→ 面積下限取 (0.025 邊長)²
-  const best = blobs(f, isPortalMark)
-    .filter((b) => inSq(b) && b.n >= (0.025 * side) ** 2)
-    .sort((a, b) => b.n - a.n)[0];
-  return best ? { x: best.x, y: best.y } : null;
-}
-
 export function readMinimap(f: Frame): MinimapRead | null {
   const area = f.width * f.height;
   const arrow = blobs(f, isArrow)
@@ -379,7 +362,6 @@ export function readMinimap(f: Frame): MinimapRead | null {
     boss: boss ? { x: boss.x, y: boss.y } : null,
     altars: sq ? findAltars(f, sq) : [],
     runner: sq ? findRunner(f, sq) : null,
-    portal: sq ? findPortalMark(f, sq) : null,
   };
 }
 
