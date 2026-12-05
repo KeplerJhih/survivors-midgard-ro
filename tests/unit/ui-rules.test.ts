@@ -1216,6 +1216,34 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     expect(a?.kind).not.toBe('hub');
   });
 
+  it('腐化寶箱視窗左側的大理石柱、長椅排成一直列（大小不一）不是城鎮主選單（實機 Rachel Sanctuary 1568×713：外掛停住不選路）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('panel', 0.228, 0.058, 0.77, 0.983, 0.45, 220),
+      R('other', 0.184, 0.082, 0.219, 0.196, 0.47, 182),
+      R('button', 0.17, 0.292, 0.208, 0.34, 0.84, 200),
+      R('button', 0.202, 0.351, 0.225, 0.378, 0.9, 201),
+      R('other', 0.181, 0.481, 0.222, 0.543, 0.87, 202),
+      R('other', 0.214, 0.553, 0.225, 0.615, 0.75, 198),
+      R('button', 0.166, 0.625, 0.206, 0.66, 0.86, 199),
+      R('other', 0.173, 0.883, 0.222, 0.955, 0.81, 192),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a?.kind).not.toBe('hub');
+    // 外掛實際取樣（直接縮圖）切出的另一組：高度較接近（0.062~0.086），但寬度差很多
+    const live: Region[] = [
+      R('panel', 0.228, 0.017, 0.77, 0.983, 0.45, 220),
+      R('other', 0.197, 0.089, 0.216, 0.175, 0.47, 182),
+      R('button', 0.169, 0.292, 0.208, 0.34, 0.84, 200),
+      R('button', 0.202, 0.351, 0.225, 0.378, 0.9, 201),
+      R('other', 0.18, 0.481, 0.223, 0.543, 0.87, 202),
+      R('other', 0.212, 0.55, 0.225, 0.615, 0.75, 198),
+      R('button', 0.166, 0.625, 0.206, 0.66, 0.86, 199),
+      R('other', 0.173, 0.883, 0.223, 0.959, 0.81, 192),
+    ];
+    expect(decideByLayout(draw([200, 200, 205], [], 291), live)?.kind).not.toBe('hub');
+  });
+
   it('畫面底部 HUD 帶的兩塊等大亮面板不是初始技能卡（實機 Rachel Sanctuary 巢穴：點了 → 「打倒過 MVP」被當新局重設）', () => {
     const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
     const regions: Region[] = [

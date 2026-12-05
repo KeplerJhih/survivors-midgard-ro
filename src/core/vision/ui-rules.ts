@@ -139,7 +139,18 @@ function hubMenu(regions: Region[], aspect: number): boolean {
     );
     if (beside.some((r) => rh(r) >= 0.3 && (rw(r) * aspect) / rh(r) <= 0.4)) return true;
     const icons = beside.filter((r) => rh(r) >= 0.03 && rh(r) <= 0.15);
-    return icons.some((a) => icons.filter((b) => Math.abs(cx(b) - cx(a)) <= 0.015).length >= 4);
+    // 選單圖示一格一格等大：≥ 4 個對齊，彼此寬、高都相差 1.5 倍內（最大 / 最小）。
+    // 實機 Rachel Sanctuary（1568×713）腐化寶箱視窗左側的大理石柱與長椅也排成一直列（寬 0.013~0.05、高 0.035~0.114）
+    // → 被當成主選單、外掛停住不選路
+    const spread = (v: number[]) => Math.max(...v) / Math.min(...v);
+    return icons.some((a) => {
+      const col = icons.filter((b) => Math.abs(cx(b) - cx(a)) <= 0.015).sort((x, y) => rh(x) - rh(y));
+      // 依高度排序後取連續 4 格，寬、高都要等大
+      return col.some((_, i) => {
+        const four = col.slice(i, i + 4);
+        return four.length === 4 && spread(four.map(rh)) <= 1.5 && spread(four.map(rw)) <= 1.5;
+      });
+    });
   });
 }
 

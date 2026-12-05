@@ -327,8 +327,20 @@ export default defineContentScript({
         const msg: BridgeMessage = { __msbot: true, type: 'reload-extension' };
         window.postMessage(msg, location.origin);
       },
-      /** DevTools：await __msbot.inspect(imgUrl?) → 對一張截圖（640 寬；省略＝目前畫面）跑視窗 / 入口名稱 / 指示器辨識 */
-      async inspect(url?: string, edge?: number) {
+      /**
+       * DevTools：await __msbot.inspect(imgUrl?) → 對一張截圖（640 寬；省略＝目前畫面）跑視窗 / 入口名稱 / 指示器辨識。
+       * live＝改用外掛判斷視窗時的取樣（直接從遊戲畫布縮圖）；截圖轉圖片再縮切出的區塊可能不同、結果不一樣
+       */
+      async inspect(url?: string, edge?: number, live?: boolean) {
+        const liveFrame = live && !url ? sampleUIRaw() : null;
+        if (liveFrame) {
+          const regions = parseLayout(liveFrame, edge ? { edge } : {});
+          return {
+            structural: decideByLayout(liveFrame, regions, undefined, { jobPath: settings.bot.jobPath, corruptPick: settings.bot.karmaRoute === 'niflheim' ? 'left' : 'right' }),
+            legacy: detectScreen(liveFrame),
+            regions,
+          };
+        }
         const img = new Image();
         img.src = url ?? canvas.toDataURL();
         await img.decode();
