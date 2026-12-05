@@ -3,16 +3,22 @@
   <head>
     <meta charset="utf-8">
     <title>Midgard Survivors Helper</title>
-    <style>body{color:#1d2433;width:280px;margin:0;padding:12px;font:13px/1.5 system-ui,sans-serif}h1{margin:0 0 8px;font-size:14px}fieldset{border:1px solid #d5dae5;border-radius:6px;margin:0 0 10px;padding:6px 10px}legend{padding:0 4px;font-weight:600}label{align-items:center;gap:6px;margin:4px 0;display:flex}.hint{color:#6b7487;margin:2px 0 4px 22px;font-size:11px}.warn{color:#b3541e}select,input[type=number]{width:96px;margin-left:auto}#reload{width:100%;font:inherit;cursor:pointer;margin:4px 0 6px;padding:6px}#status{color:#2f7a3e;min-height:1.5em;font-size:11px}.tabs{border-bottom:1px solid #d5dae5;gap:4px;margin:0 0 8px;display:flex}.tabs button{font:inherit;color:#6b7487;cursor:pointer;background:0 0;border:0;border-bottom:2px solid #0000;flex:1;padding:5px 0}.tabs button.on{color:#1d2433;border-bottom-color:#4d7cf0;font-weight:600}.page{display:none}.page.on{display:block}.page>.note{color:#6b7487;margin:0 0 6px;font-size:11px}</style>
+    <style>body{color:#1d2433;width:340px;margin:0;padding:12px;font:13px/1.5 system-ui,sans-serif}h1{margin:0 0 8px;font-size:14px}fieldset{border:1px solid #d5dae5;border-radius:6px;margin:0 0 10px;padding:6px 10px}legend{padding:0 4px;font-weight:600}label{align-items:center;gap:6px;margin:4px 0;display:flex}.hint{color:#6b7487;margin:2px 0 4px 22px;font-size:11px}.warn{color:#b3541e}select,input[type=number]{width:96px;margin-left:auto}#reload{width:100%;font:inherit;cursor:pointer;margin:4px 0 6px;padding:6px}#status{color:#2f7a3e;min-height:1.5em;font-size:11px}.tabs{border-bottom:1px solid #d5dae5;flex-wrap:wrap;gap:2px;margin:0 0 8px;display:flex}.tabs button{font:inherit;color:#6b7487;cursor:pointer;background:0 0;border:0;border-bottom:2px solid #0000;flex:1 0 auto;padding:5px 6px}.tabs button.on{color:#1d2433;border-bottom-color:#4d7cf0;font-weight:600}.page{display:none}.page.on{display:block}.master{border:1px solid #d5dae5;border-radius:6px;margin:0 0 6px;padding:6px 10px;font-weight:600}.page>.note{color:#6b7487;margin:0 0 6px;font-size:11px}</style>
     <script type="module" crossorigin src="/chunks/popup-CAp4Y8L7.js"></script>
   </head>
   <body>
     <h1>Midgard Survivors Helper</h1>
 
+    <label class="master"><input type="checkbox" data-key="bot.enabled"> 啟用掛機</label>
+
     <nav class="tabs">
-      <button type="button" data-tab="page">頁面</button>
-      <button type="button" data-tab="bot">掛機</button>
+      <button type="button" data-tab="bot">走位</button>
+      <button type="button" data-tab="combat">戰鬥</button>
+      <button type="button" data-tab="explore">探索</button>
+      <button type="button" data-tab="flow">流程</button>
+      <button type="button" data-tab="altars">祭壇</button>
       <button type="button" data-tab="game">遊戲設定</button>
+      <button type="button" data-tab="page">頁面</button>
     </nav>
 
     <section class="page" data-page="page">
@@ -30,10 +36,8 @@
 
     <section class="page" data-page="bot">
     <div class="note">即時生效</div>
-
     <fieldset>
-      <legend>掛機</legend>
-      <label><input type="checkbox" data-key="bot.enabled"> 啟用掛機</label>
+      <legend>走位</legend>
       <label>走位
         <select data-key="bot.mode">
           <option value="flower">花瓣（掃過整片圓盤，會踩到 MVP 入口）</option>
@@ -46,6 +50,13 @@
       <label>走位週期 (ms) <input type="number" min="1000" step="500" data-key="bot.circlePeriodMs"></label>
       <div class="hint">單圈時間，越大繞得越大（花瓣掃描半徑約為單圈的 2 倍）</div>
       <label>選卡間隔 (ms) <input type="number" min="500" step="100" data-key="bot.pickIntervalMs"></label>
+    </fieldset>
+    </section>
+
+    <section class="page" data-page="combat">
+    <div class="note">即時生效</div>
+    <fieldset>
+      <legend>戰鬥</legend>
       <label>低血量撤退 (0~1) <input type="number" min="0.1" max="0.9" step="0.05" data-key="bot.lowHpRatio"></label>
       <div class="hint">血量低於此比例就不追目標、改大圈撤退，回到 +0.2 才恢復</div>
       <label>首領戰距離
@@ -55,13 +66,26 @@
         </select>
       </label>
       <div class="hint">都會依小地圖上的首領紅點拉回首領附近。遠距：大圈風箏，離首領太遠先走回來；近戰：走到首領旁邊、原地小圈邊走邊打。低血量撤退、躲紅框照常優先；小地圖看不到首領或方向還沒學會時暫時用大圈</div>
-      <label><input type="checkbox" data-key="bot.portalSeek"> MVP 後自動走回地圖</label>
-      <div class="hint">畫面辨識「返回地圖」傳送門，避開紅色傳送門</div>
       <label><input type="checkbox" data-key="bot.dodge"> 躲紅色預警框</label>
       <div class="hint">辨識地面深紅色技能範圍（MVP 招式），往安全方向閃</div>
+    </fieldset>
+    </section>
+
+    <section class="page" data-page="explore">
+    <div class="note">即時生效</div>
+    <fieldset>
+      <legend>地圖探索</legend>
       <label><input type="checkbox" data-key="bot.seekTargets"> 自動前往寶箱 / NPC</label>
       <div class="hint">依畫面邊緣的指示器前往寶箱、任務 NPC、金波利；避開紫色催眠師</div>
       <label><input type="checkbox" data-key="bot.seekLoot"> 撿地上掉落物（光柱）</label>
+      <div class="hint">卡片等貴重掉落有光柱、吸取範圍小，走到旁邊去撿；8 秒走不到就先放棄</div>
+      <label><input type="checkbox" data-key="bot.seekObjects"> 打木箱 / 鐵箱（實驗）</label>
+      <div class="hint warn">辨識準確度不足，可能被誤判拉著亂走，預設關閉</div>
+    </fieldset>
+    <fieldset>
+      <legend>MVP</legend>
+      <label><input type="checkbox" data-key="bot.portalSeek"> MVP 後自動走回地圖</label>
+      <div class="hint">畫面辨識「返回地圖」傳送門，避開紅色傳送門</div>
       <label>打完 MVP 的因果路線
         <select data-key="bot.karmaRoute">
           <option value="niflheim">地獄 Niflheim（紅門）</option>
@@ -70,11 +94,18 @@
         </select>
       </label>
       <div class="hint">地獄：腐化寶箱選 Hel、走紅色傳送門打墮落的 Randgris（怪傷害 +35%、速度 +15%、死亡會爆炸）。天堂：腐化寶箱淨化、走金色傳送門打 Valkyrie Reginleif（怪血量 +35%、不會被擊退）。不走：寶箱淨化、只回地圖</div>
-      <div class="hint">卡片等貴重掉落有光柱、吸取範圍小，走到旁邊去撿；8 秒走不到就先放棄</div>
-      <label><input type="checkbox" data-key="bot.seekObjects"> 打木箱 / 鐵箱（實驗）</label>
-      <div class="hint warn">辨識準確度不足，可能被誤判拉著亂走，預設關閉</div>
+    </fieldset>
+    </section>
+
+    <section class="page" data-page="flow">
+    <div class="note">即時生效</div>
+    <fieldset>
+      <legend>結算 / 視窗</legend>
       <label><input type="checkbox" data-key="bot.autoContinue"> 自動再玩一次</label>
       <div class="hint">畫面辨識：結算頁→再玩一次、確認框→仍要離開/繼續、初始技能→上次選擇</div>
+    </fieldset>
+    <fieldset>
+      <legend>轉職</legend>
       <label><input type="checkbox" data-key="bot.jobChange"> 外掛處理轉職視窗</label>
       <div class="hint">遊戲已開「自動轉職」（隨機選擇設定面板內，開著隨機選擇時自動轉、不跳視窗）可以關掉；關掉時轉職視窗由你自己選，外掛不點</div>
       <label>轉職路線（Base Lv 20）
@@ -85,7 +116,10 @@
       </label>
       <div class="hint">例：Acolyte 左 Priest / 右 Monk、Swordsman 左 Knight / 右 Crusader、Mage 左 Wizard / 右 Sage；只有一條路的職業不受影響</div>
     </fieldset>
+    </section>
 
+    <section class="page" data-page="altars">
+    <div class="note">即時生效</div>
     <fieldset>
       <legend>祭壇（自動前往觸發）</legend>
       <div class="hint" style="margin-left:0">依小地圖走到祭壇上站 2 秒。每座都有代價，預設只開沒有代價的 Yggdrasil</div>
