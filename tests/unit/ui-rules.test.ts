@@ -1257,6 +1257,24 @@ describe('戰鬥畫面底部 HUD 不當成對話框', () => {
     expect(decideByLayout(draw([200, 200, 205], [], 291), regions)?.kind).not.toBe('hub');
   });
 
+  it('初始技能一排 6 張（其中一張只切出下半部按鈕、空出一格）→ 認得出、點第一張「上次選擇」（實機 v0.3.0 智者：卡在選技能 1 分多鐘）', () => {
+    const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
+    const regions: Region[] = [
+      R('panel', 0.127, 0.175, 0.873, 0.821, 0.45, 230),
+      R('card', 0.384, 0.299, 0.494, 0.605, 0.67, 235),
+      R('card', 0.506, 0.299, 0.616, 0.605, 0.76, 235),
+      R('card', 0.63, 0.299, 0.741, 0.605, 0.82, 235),
+      R('card', 0.752, 0.299, 0.861, 0.605, 0.85, 235),
+      R('card', 0.139, 0.302, 0.248, 0.605, 0.82, 235),
+      R('button', 0.263, 0.536, 0.37, 0.605, 0.86, 240),
+      R('other', 0.38, 0.68, 0.494, 0.794, 0.78, 235),
+      R('other', 0.506, 0.68, 0.62, 0.794, 0.83, 235),
+    ];
+    const a = decideByLayout(draw([200, 200, 205], [], 291), regions);
+    expect(a?.kind).toBe('start-skill');
+    expect(a!.x).toBeCloseTo(0.194, 2);
+  });
+
   it('畫面底部 HUD 帶的兩塊等大亮面板不是初始技能卡（實機 Rachel Sanctuary 巢穴：點了 → 「打倒過 MVP」被當新局重設）', () => {
     const R = (kind: Region['kind'], x0: number, y0: number, x1: number, y1: number, fill: number, luma: number): Region => ({ kind, x0, y0, x1, y1, fill, luma });
     const regions: Region[] = [

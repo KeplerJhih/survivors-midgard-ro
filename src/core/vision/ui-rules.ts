@@ -382,11 +382,13 @@ function decideCore(
   // 卡片列必須被一個大區塊包住（升級視窗）：MVP 戰的技能白光、左側 MVP 技能面板曾被誤判成卡片。
   // 不限種類：卡片佔掉面板大部分面積，面板填滿率低時會被歸為 other
   const bigPanels = regions.filter((r) => rw(r) * rh(r) >= 0.2);
+  // 升級 2~4 張；初始技能最多 6 張（遊戲 v0.3.0 實機 智者：一排 6 張，其中一張只切出下半部的按鈕 → 原本上限 4 張、認不出來，卡在選技能）
   const cardRow = rows(cards, 0.05, 0.12)
-    .filter((g) => g.length >= 2 && g.length <= 4)
+    .filter((g) => g.length >= 2 && g.length <= 6)
     .filter((g) => bigPanels.some((p) => g.every((c) => inside(c, p, 0.03))))
-    // 卡片彼此相鄰（間距 ≤ 一張卡寬）：實機結算頁開了「傷害詳情」小視窗，左右兩邊露出的面板邊被當成兩張卡一直點
-    .filter((g) => g.every((c, k) => k === 0 || c.x0 - g[k - 1]!.x1 <= Math.max(rw(c), rw(g[k - 1]!))))
+    // 卡片彼此相鄰（間距 ≤ 1.5 張卡寬）：實機結算頁開了「傷害詳情」小視窗，左右兩邊露出的面板邊被當成兩張卡一直點。
+    // 中間有一張卡沒切成卡片時會空出一格（間距約 1.25 張卡寬）
+    .filter((g) => g.every((c, k) => k === 0 || c.x0 - g[k - 1]!.x1 <= 1.5 * Math.max(rw(c), rw(g[k - 1]!))))
     .sort((a, b) => b.length - a.length)[0];
   if (cardRow) {
     const ranks = cardRow.map((c) => rarity(borderColor(f, c)));
