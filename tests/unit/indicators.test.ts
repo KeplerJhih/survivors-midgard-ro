@@ -137,6 +137,12 @@ describe('findIndicators', () => {
     expect(findIndicators(frame([{ cx: 100, cy: 70, d: 9, icon: [230, 170, 200] }]))).toEqual([]);
   });
 
+  it('下緣中間、技能列正上方的圓盤（中心 0.886H）認得出；技能列裡（0.93H）的深色圓不算（實機 1080×491 崑崙地下城入口圓盤被當成技能列）', () => {
+    const above = findIndicators(frame([{ cx: 176, cy: Math.round(0.886 * H), d: 12, icon: GOLD }]));
+    expect(above).toHaveLength(1);
+    expect(findIndicators(frame([{ cx: 176, cy: Math.round(0.93 * H), d: 12, icon: GOLD }]))).toEqual([]);
+  });
+
   it('HUD 區域（右下觸控按鈕）的深色圓不算', () => {
     expect(findIndicators(frame([{ cx: 0.8 * W, cy: 0.8 * H, icon: GOLD }]))).toEqual([]);
   });

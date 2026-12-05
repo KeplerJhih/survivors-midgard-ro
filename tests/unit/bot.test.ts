@@ -1181,6 +1181,37 @@ describe('入口被一圈障礙擋住', () => {
   });
 });
 
+describe('入口指示圓盤消失（入口剛進畫面邊緣、名稱被切在外面）', () => {
+  it('沿圓盤最後的方向繼續走 6 秒，不到 3 秒就改方向（實機 崑崙地下城：入口在上緣，上下來回好幾分鐘）', () => {
+    let t = 0;
+    let digit = 0;
+    let ticking = true;
+    let disc = true;
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle' },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (ticking) digit++;
+          return glyph();
+        },
+        findIndicators: () => (disc ? [{ kind: 'target', x: 0.05, y: -0.38, icon: [0, 0, 0], size: 0.05 }] : []),
+      },
+    );
+    for (; t < 4000; t += 250) bot.tick();
+    ticking = false;
+    for (; t < 10000; t += 250) bot.tick();
+    expect(bot.state.dirs).toEqual(['up']);
+    disc = false; // 入口進到畫面上緣，圓盤消失
+    for (let e = 0; e < 5000; e += 250) (t += 250), bot.tick();
+    expect(bot.state.enterSrc).toBe('pointer~');
+    expect(bot.state.dirs).toEqual(['up']);
+  });
+});
+
 describe('回入口位置被擋住', () => {
   it('認不到入口、走回入口位置，小地圖 10 秒都沒動 → 退後再往側邊繞（實機 崑崙地下城：被石柱擋住推了好幾分鐘）', () => {
     let t = 0;

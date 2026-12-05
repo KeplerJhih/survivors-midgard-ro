@@ -168,6 +168,12 @@ const SEARCH_OUT_MS = 900;
 const SEARCH_SEG_MS = 600;
 /** 入口指示圓盤短暫消失時沿最後方向走多久 */
 const POINTER_COAST_MS = 3000;
+/**
+ * 入口指示圓盤消失後沿最後方向走多久：圓盤消失＝入口剛進到畫面邊緣（ui/chest_pointer.gd 在畫面內改畫箭頭），
+ * 入口還在邊上、頭上的名稱常被切在畫面外 → 3 秒走不到、改走別的方向又讓入口出畫面，上下來回
+ * （實機 1080×491 崑崙地下城：入口在上緣，往上 3 秒 → 改往下 → 圓盤又出現，來回好幾分鐘）
+ */
+const POINTER_LOST_COAST_MS = 6000;
 /** 看過 MVP 頭像圓盤（入口）後這段時間內不追沒頭像的大圓盤（任務「!」）：頭像圓盤會閃一兩筆 */
 const FACE_HOLD_MS = 3000;
 const MINIMAP_STUCK_MS = 2000;
@@ -653,7 +659,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
     if (lastLabel && t - lastLabel.at < POINTER_COAST_MS) return (state.enterSrc = 'label~'), lastLabel.dirs;
     const p = sense.pointer.get(t);
     if (p) lastPointer = { dirs: p, at: t };
-    else if (lastPointer && t - lastPointer.at < POINTER_COAST_MS) return (state.enterSrc = 'pointer~'), lastPointer.dirs;
+    else if (lastPointer && t - lastPointer.at < POINTER_LOST_COAST_MS) return (state.enterSrc = 'pointer~'), lastPointer.dirs;
     if (p) return (searchStart = null), (state.enterSrc = 'pointer'), p;
     const g = sense.approach.get(t);
     if (g) return (searchStart = null), (state.enterSrc = 'glow'), g;
