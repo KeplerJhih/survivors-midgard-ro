@@ -202,18 +202,38 @@ export function findMinimapSquare(f: Frame): Square | null {
   // 底邊被角色/首領圖示壓斷（實機：角色走到地圖下緣，底邊只剩 123/221 px）：
   // 上邊在「上邊 + 邊長」附近有一段落在同一水平範圍內的殘段 → 方框是正方形，底邊 = 上邊 + 邊長。
   // （不能只取最長線：外層面板邊框 y=47 長 310 比方框還長）
+  // 上 / 下邊只剩短段（被標記切成兩半、各自不到 0.2W，連殘段都不算線）時，改看左右兩條直邊：
+  // 實機 ra_san02：入口在地圖上緣，綠色入口標記把上邊切成 108 + 120 px（門檻 125）→ 方框找不到 → 時鐘讀不到。
+  // 直邊從這條橫線往上 / 往下延伸約一個邊長＝方框（外層面板的邊框線兩端沒有這種直邊）
+  const sides = (a: { y: number; x0: number; len: number }, y0: number, y1: number) =>
+    vEdge(f, a.x0, y0, y1) && vEdge(f, a.x0 + a.len - 1, y0, y1);
   for (const a of [...firsts].sort((p, q) => q.len - p.len)) {
     const bottom = firsts.find(
       (b) => Math.abs(b.y - (a.y + a.len)) <= a.len * 0.08 && b.x0 >= a.x0 - 3 && b.x0 + b.len <= a.x0 + a.len + 3,
     );
-    if (bottom) return { x0: a.x0, y0: a.y, x1: a.x0 + a.len, y1: a.y + a.len };
+    if (bottom || sides(a, a.y, a.y + a.len)) return { x0: a.x0, y0: a.y, x1: a.x0 + a.len, y1: a.y + a.len };
     // 反過來：上邊被壓斷（角色在地圖上緣），以底邊往上推
     const top = firsts.find(
       (b) => Math.abs(b.y - (a.y - a.len)) <= a.len * 0.08 && b.x0 >= a.x0 - 3 && b.x0 + b.len <= a.x0 + a.len + 3,
     );
-    if (top) return { x0: a.x0, y0: a.y - a.len, x1: a.x0 + a.len, y1: a.y };
+    if (top || sides(a, a.y - a.len, a.y)) return { x0: a.x0, y0: a.y - a.len, x1: a.x0 + a.len, y1: a.y };
   }
   return null;
+}
+
+/** x 附近（±3 px）有一條邊框色直線覆蓋 y0~y1 的 80% 以上 */
+function vEdge(f: Frame, x: number, y0: number, y1: number): boolean {
+  const { width: W, height: H, data } = f;
+  if (y0 < 0 || y1 > H) return false;
+  for (let cx = Math.max(0, x - 3); cx <= Math.min(W - 1, x + 3); cx++) {
+    let n = 0;
+    for (let y = y0; y < y1; y++) {
+      const i = (y * W + cx) * 4;
+      if (isBorder(data[i]!, data[i + 1]!, data[i + 2]!)) n++;
+    }
+    if (n >= (y1 - y0) * 0.8) return true;
+  }
+  return false;
 }
 
 const isArrow = (r: number, g: number, b: number) => r >= 200 && g <= 70 && b <= 50 && g >= b - 5;

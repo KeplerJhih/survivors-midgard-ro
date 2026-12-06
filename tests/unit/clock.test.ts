@@ -134,6 +134,19 @@ describe('findMinimapSquare + clockGlyph', () => {
     expect(findMinimapSquare(f)).toEqual({ x0: 40, y0: 20, x1: 140, y1: 120 });
   });
 
+  it('上邊被入口標記從中間切成兩段短線時，用左右直邊認出方框', () => {
+    // 實機 ra_san02：綠色入口標記把上邊切成 108 + 120 px（門檻 0.2W）、底邊完整、左右直邊完整
+    const f = make(10);
+    for (let y = 20; y <= 120; y++) {
+      f.data.set([148, 168, 219, 255], (y * W + 40) * 4);
+      f.data.set([148, 168, 219, 255], (y * W + 139) * 4);
+    }
+    for (let y = 14; y < 28; y++) for (let x = 75; x < 105; x++) f.data.set([60, 200, 60, 255], (y * W + x) * 4);
+    // 外層面板的長橫線（兩端沒有直邊）不能被當成方框底邊
+    for (let x = 10; x < 190; x++) f.data.set([148, 168, 219, 255], (200 * W + x) * 4);
+    expect(findMinimapSquare(f)).toEqual({ x0: 40, y0: 20, x1: 140, y1: 120 });
+  });
+
   it('上邊被入口標記壓碎成短段（找不到方框）時，時鐘沿用上次的方框', () => {
     // 實機 ra_san02：入口在地圖上緣，綠色標記＋紅色標記把上邊切成好幾段短線 → findMinimapSquare 為 null
     const ok = make(10);
