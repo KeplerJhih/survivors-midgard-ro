@@ -9,7 +9,7 @@ import { createLogger } from '@/core/log';
 import { GAME_MATCHES, isBridgeMessage, type BridgeMessage } from '@/core/messages';
 import { DEFAULT_SETTINGS, mergeSettings, type Settings } from '@/core/settings';
 import { installMouseToTouch } from '@/core/touch/mouse-to-touch';
-import { createCanvasSampler, createCanvasSamplerByHeight, createCropSampler, createSmoothCanvasSampler } from '@/core/vision/frame';
+import { createCanvasSampler, createCanvasSamplerByHeight, createCropSampler, createSmoothCanvasSampler, memoPerEpoch } from '@/core/vision/frame';
 import { findObjects, SAMPLE_HEIGHT } from '@/core/vision/objects';
 import { scanPortals } from '@/core/vision/portal';
 import { detectScreen, type ScreenAction } from '@/core/vision/screens';
@@ -59,16 +59,20 @@ export default defineContentScript({
         if (type === 'keydown' && (!DIR_KEYS.has(name) || t - lastSeeAt < 5000)) trace.add(t, `key:${name}`);
       },
     });
-    const sample = createCanvasSampler(canvas);
+    // 每個 tick 遞增：同一 tick 內各感知器共用同一次取樣（見 memoPerEpoch）
+    let tickEpoch = 0;
+    const perTick = <T,>(s: () => T) => memoPerEpoch(s, () => tickEpoch);
+    const sample = perTick(createCanvasSampler(canvas));
     // 指示器圓盤較小，用較高解析度取樣
-    const sampleHi = createCanvasSampler(canvas, 320);
+    const sampleHi = perTick(createCanvasSampler(canvas, 320));
     // UI 結構解析需要較高解析度（按鈕外框 1~2px）
-    const sampleUI = createSmoothCanvasSampler(canvas, 640);
+    const sampleUI = perTick(createSmoothCanvasSampler(canvas, 640));
     // 指示圓盤、入口名稱：門檻是在直接縮圖（不平滑）的畫面上量的（名稱 1px 黑框、距離數字的純白像素），
     // 平滑縮圖會把它們抹成灰色 → 認不出（實機 Cursed Abbey：入口名稱、指示圓盤都看不到，卡在入口前 4 分鐘）
-    const sampleUIRaw = createCanvasSampler(canvas, 640);
-    const sampleObj = createCanvasSamplerByHeight(canvas, SAMPLE_HEIGHT);
-    const sampleMinimap = createCropSampler(canvas, MINIMAP_REGION);
+    const sampleUIRawNow = createCanvasSampler(canvas, 640);
+    const sampleUIRaw = perTick(sampleUIRawNow);
+    const sampleObj = perTick(createCanvasSamplerByHeight(canvas, SAMPLE_HEIGHT));
+    const sampleMinimap = perTick(createCropSampler(canvas, MINIMAP_REGION));
     // 原生解析度整張畫面：只在同步遊戲設定（讀暫停選單勾選框）時用，平常不取（每張約 18MB）
     const sampleNative = createCropSampler(canvas, { x0: 0, y0: 0, x1: 1, y1: 1 });
     const rawPointer = createPointer(canvas, () => /iPhone/.test(navigator.userAgent));
@@ -271,6 +275,7 @@ export default defineContentScript({
     requestSettings();
 
     const ticker = createWorkerTicker(TICK_MS, () => {
+      tickEpoch++;
       bot.tick();
       overlay.render({
         bot: bot.state.running ? 'ON' : 'off',
@@ -332,7 +337,7 @@ export default defineContentScript({
        * live＝改用外掛判斷視窗時的取樣（直接從遊戲畫布縮圖）；截圖轉圖片再縮切出的區塊可能不同、結果不一樣
        */
       async inspect(url?: string, edge?: number, live?: boolean) {
-        const liveFrame = live && !url ? sampleUIRaw() : null;
+        const liveFrame = live && !url ? sampleUIRawNow() : null;
         if (liveFrame) {
           const regions = parseLayout(liveFrame, edge ? { edge } : {});
           return {

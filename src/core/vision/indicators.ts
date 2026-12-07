@@ -78,9 +78,10 @@ export function findIndicators(f: Frame): Indicator[] {
   // 圓盤底是半透明深色（ui/chest_pointer.gd）：疊在地板上，亮色地圖會變淺（實機 Ice Cave 白地板 luma ~230 → 圓盤 ~110，
   // 低於 70 的只剩零碎幾點 → 認不出、入口開著卻找不到，卡 10 分鐘以上）→ 門檻跟著畫面亮度調：
   // 中位數 − 100，至少 70（一般地圖、草地中位數 ~135 都不變）、最多 130
-  const lumas: number[] = [];
-  for (let i = 0; i < W * H; i += 7) lumas.push(luma(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!));
-  lumas.sort((a, b) => a - b);
+  // typed array 的 sort 本身就是數值排序，比 number[] + 比較函式快很多（640 寬每次約 2.7 萬筆）
+  const lumas = new Float64Array(Math.ceil((W * H) / 7));
+  for (let i = 0, k = 0; i < W * H; i += 7) lumas[k++] = luma(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!);
+  lumas.sort();
   const darkMax = Math.max(70, Math.min(130, (lumas[lumas.length >> 1] ?? 0) - 100));
   const dark = new Uint8Array(W * H);
   for (let i = 0; i < W * H; i++) dark[i] = luma(data[i * 4]!, data[i * 4 + 1]!, data[i * 4 + 2]!) < darkMax ? 1 : 0;

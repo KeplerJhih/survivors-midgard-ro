@@ -55,6 +55,21 @@ export function findBlob(
   };
 }
 
+/**
+ * 同一個 epoch（外掛的一個 tick）內只取樣一次、之後回傳同一張：一個 tick 是同步執行的，遊戲不會在中途重畫，
+ * 多個感知器各自取樣拿到的本來就是同一張畫面。實機：每次讀回都要 GPU 同步約 2.7ms（與尺寸無關），
+ * 39 秒內 160 寬畫面被讀回 494 次。分析函式只讀不寫 frame，共用安全
+ */
+export function memoPerEpoch<T>(sample: () => T, epoch: () => number): () => T {
+  let at: number | null = null;
+  let value: T;
+  return () => {
+    const e = epoch();
+    if (at !== e) (value = sample()), (at = e);
+    return value;
+  };
+}
+
 /** 從遊戲 canvas（preserveDrawingBuffer: true，任何時候都可讀）取一張縮小畫面 */
 export function createCanvasSampler(source: HTMLCanvasElement, width = 160): () => Frame | null {
   const off = document.createElement('canvas');

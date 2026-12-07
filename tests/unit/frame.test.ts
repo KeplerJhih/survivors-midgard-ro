@@ -1,5 +1,28 @@
 import { describe, expect, it } from 'vitest';
-import { halvingSteps } from '@/core/vision/frame';
+import { halvingSteps, memoPerEpoch } from '@/core/vision/frame';
+
+describe('memoPerEpoch', () => {
+  it('同一個 tick 內多個感知器共用同一張取樣，換 tick 才重新讀回', () => {
+    // 實機 39 秒：160 寬畫面讀回 494 次、每次 GPU 同步約 2.7ms（與尺寸無關），多半是同一 tick 內重複取樣
+    let epoch = 0;
+    let reads = 0;
+    const sample = memoPerEpoch(() => ({ n: ++reads }), () => epoch);
+    const a = sample();
+    expect(sample()).toBe(a);
+    expect(reads).toBe(1);
+    epoch++;
+    expect(sample()).toEqual({ n: 2 });
+    expect(reads).toBe(2);
+  });
+
+  it('讀不到（null）也快取：同一 tick 內不重試', () => {
+    let reads = 0;
+    const sample = memoPerEpoch(() => (reads++, null), () => 0);
+    expect(sample()).toBeNull();
+    expect(sample()).toBeNull();
+    expect(reads).toBe(1);
+  });
+});
 
 describe('halvingSteps', () => {
   it('高 DPR 畫布（3136 寬）縮到 640：先逐次減半，每步縮小都不超過 2 倍', () => {
