@@ -56,7 +56,9 @@ export const LABEL_TO_PORTAL = 0.06;
 /** 入口 / 出口名稱（淡粉白） */
 export const EXIT_LABEL: LabelStyle = {
   match: isPortalLabel,
-  core: (r, _g, b) => r >= 240 && b >= 240,
+  // 原色 (255,229,255)；高 DPR 畫布（實機 3136 寬）縮到 640 時細筆畫與黑框混色，最亮只到 ~215~243 → 門檻 215
+  // （240 時名稱時有時無，入口在旁邊卻找了 10 分鐘）。全部只有 ~205 的混色筆畫（特效）仍不算
+  core: (r, _g, b) => r >= 215 && b >= 215,
   toPortal: LABEL_TO_PORTAL,
 };
 
