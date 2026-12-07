@@ -361,6 +361,8 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
   let wasFrozen = false;
   let lastWindowAt = -Infinity;
   let prevRawKind: string | null = null;
+  /** 這個 tick 不跑視窗辨識（時鐘在走） */
+  let screenSkip = false;
   /** 巢穴內（時間停著）點過對話框：時鐘恢復走動＝回到地圖 → 不必再找出口 */
   let lairDialog = false;
   let altarGoal: { id: string; x: number; y: number; since: number } | null = null;
@@ -423,7 +425,9 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
 
   // ---- 感知（節流）----
   const sense = {
-    screen: throttle(INTERVAL.screen, () => (config.autoContinue && pointer ? deps.detectScreen?.() ?? null : null), null as ScreenAction | null),
+    // 時鐘在走（gameRunning）時看到的視窗都是誤判、結果全被丟掉 → 不跑（實機每次 20~28ms，外掛耗時最大宗）。
+    // 時鐘停 2 秒就恢復，早於「停住」判定（3 秒）→ 真的視窗仍會在巢穴判定前記到 lastWindowAt
+    screen: throttle(INTERVAL.screen, () => (config.autoContinue && pointer && !screenSkip ? deps.detectScreen?.() ?? null : null), null as ScreenAction | null),
     portal: throttle(
       INTERVAL.portal,
       () => {
@@ -833,6 +837,7 @@ export function createBot(cfg: BotConfig, deps: BotDeps): Bot {
       // 真的視窗會讓時鐘停下，最多晚 2 秒照常處理。視窗期間也持續讀時鐘，判斷才不會過期
       sense.frozen.get(t);
       const gameRunning = clock.ticking && t - clock.changedAt < GAME_RUNNING_MS;
+      screenSkip = gameRunning;
       const rawSeen = deps.gameSync?.busy ? null : sense.screen.get(t);
       // 「看過視窗」要連續兩次取樣都是同一種：真的視窗會讓遊戲停住、一直在；亮地板的誤判只閃一張
       // （實機 Rachel Sanctuary：每幾秒閃一次誤判 → 巢穴戰一直判定不起來 → 打倒 MVP 沒記下、結算頁不帶免費 3 件）

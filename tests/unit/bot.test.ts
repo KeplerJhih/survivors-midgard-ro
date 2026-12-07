@@ -1698,6 +1698,43 @@ describe('時鐘還在走時看到的「視窗」是誤判', () => {
     run(6000);
     expect(taps.length).toBeGreaterThan(0);
   });
+
+  it('時鐘在走時不跑視窗辨識（效能）；停下後、判定停住（3 秒）之前就恢復', () => {
+    // 實機：detectScreen 每次約 20~28ms（直接縮圖、平滑縮圖各解析一次），對局中結果全被丟掉，佔外掛耗時最多
+    let t = 0;
+    let digit = 0;
+    let clockRuns = true;
+    const calls: number[] = [];
+    const keyboard = createKeyboard(new EventTarget(), { sleep: async () => {} });
+    const glyph = () => Uint8Array.from({ length: 300 }, (_, i) => ((i * 7 + digit * 13) % 5 === 0 ? 1 : 0));
+    const bot = createBot(
+      { ...DEFAULT_SETTINGS.bot, enabled: true, mode: 'circle' },
+      {
+        keyboard,
+        now: () => t,
+        clockGlyph: () => {
+          if (clockRuns) digit++;
+          return glyph();
+        },
+        detectScreen: () => (calls.push(t), null),
+        pointer: { tap: async () => {} },
+      },
+    );
+    const run = (ms: number) => {
+      for (let e = 0; e < ms; e += 50) (t += 50), bot.tick();
+    };
+    run(3000); // 時鐘開始走
+    const runningFrom = t;
+    run(10000);
+    expect(calls.filter((c) => c > runningFrom)).toEqual([]);
+    clockRuns = false;
+    const stopAt = t;
+    run(6000);
+    const resumed = calls.find((c) => c > stopAt)!;
+    expect(resumed).toBeDefined();
+    // 真的視窗要在「時鐘停住」（3 秒）判定前就重新辨識，才不會被當成進了 MVP 巢穴
+    expect(resumed - stopAt).toBeLessThan(3000);
+  });
 });
 
 describe('巢穴內（時間停住）', () => {
