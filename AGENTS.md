@@ -47,9 +47,9 @@ module：每幀找 Main / player，套用遊戲屬性
 | 檔案 | 責任 | 改完要 |
 |---|---|---|
 | `extension/inject.js` | 引擎 hook、`copyToFS`、JS bridge | **重開遊戲頁** |
-| `extension/content.js` | 面板 UI、設定、訊息 | 重載面板（遊戲不用重開） |
+| `extension/content.js` | 面板 UI、設定、訊息 | 熱更新（面板＋功能；遊戲不用重開） |
 | `extension/game/midgard_loader.gd` | 穩定 loader、features、熱替換 | **重開遊戲** |
-| `extension/game/midgard_module.gd` | 所有功能邏輯 | 熱更新掛件（遊戲不用重開） |
+| `extension/game/midgard_module.gd` | 所有功能邏輯 | 熱更新（面板＋功能；遊戲不用重開） |
 | `extension/manifest.json` | MV3 權限、content scripts | 重載擴充功能 |
 | `tools/pck.py` | PCK 解包 / 調查 | 不用 |
 | `docs/HOW_IT_WORKS.md` | 原理與修改指南 | 不用 |
@@ -81,8 +81,8 @@ module：每幀找 Main / player，套用遊戲屬性
    - 在 `_process()` 內套用；module 是 `PROCESS_MODE_ALWAYS`、`process_priority=1000`，會在遊戲 `Main` 之後執行。
    - 優先用遊戲自己的屬性（`area_mult`、`cd_mult`、`magnet`、`dodge`、`job_path`…）。
 5. **熱更新測試**
-   - module：面板「熱更新掛件」。
-   - 面板：重載面板。
+   - 面板按一次「熱更新（面板＋功能）」：確認 module 換版，且 `content.js` 重新注入。
+   - `inject.js`／`midgard_loader.gd` 的改動不在這個按鈕內，需自行重開遊戲頁。
    - 改到 `inject.js` 或 message type：重開遊戲頁。
 6. **更新文件與版本**
    - 更新 `README.md` / `docs/DEVELOPMENT.md` / `docs/HOW_IT_WORKS.md`。

@@ -42,11 +42,12 @@
 
 ### 熱更新
 - loader 保存 `features` 狀態，module 只放功能邏輯。
-- 面板「熱更新掛件」→ `window.__midgardCheatReload(source)` → loader 寫
-  `user://mc_module_<n>.gd` → 換 Node。
-- 改 `MODULE` 後：chrome://extensions 重新載入擴充功能（**不用重開遊戲**）→ 面板按熱更新。
-- 改 `CONTENT` / `INJECT` 後：重新載入擴充功能 → 彈窗「重載頁內面板」。
-- 改 `LOADER` 後：需要重開遊戲頁。
+- 面板只有一個按鈕「熱更新（面板＋功能）」：
+  - 抓最新 module → `window.__midgardCheatReload(source)` → loader 寫
+    `user://mc_module_<n>.gd` → 換 Node。
+  - 再送 `REINJECT_PANEL` → background 重新注入 `content.js`；面板自動重開。
+- 改 `MODULE` / `CONTENT` 後：chrome://extensions 重新載入擴充功能（**不用重開遊戲**）→ 面板按一次「熱更新（面板＋功能）」。
+- 改 `INJECT` / `LOADER` 後：兩者只在頁面載入時生效，由使用者自行重新整理遊戲頁。
 
 ### 遊戲屬性（已驗證）
 - 玩家：`hp`、`max_hp`、`dodge`、`perfect_dodge`、`shield`、`aegis_charges`、

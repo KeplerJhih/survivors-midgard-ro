@@ -22,7 +22,9 @@
     { key: 'auto_continue', label: '自動按繼續', def: true },
     { key: 'auto_loop', label: '自動輪迴（破關自動繼續）', def: false },
     { key: 'auto_interact', label: '自動進傳送點／選項', def: false },
+    { key: 'auto_next_portal', label: '自動進 MVP 下一層傳送門', def: false },
     { key: 'auto_quest', label: '自動接 NPC 任務', def: true },
+    { key: 'auto_checks', label: '自動勾選：隨機選擇', def: true },
     { key: 'damage_boost', label: '傷害倍率', def: false },
     { key: 'autopilot', label: '自動戰鬥（實驗）', def: false },
   ];
@@ -53,6 +55,15 @@
   };
 
   const post = (msg) => window.postMessage(msg, '*');
+
+  const sendJobChoice = () => {
+    try {
+      chrome.runtime.sendMessage(
+        { type: 'MC_MAIN_CMD', cmd: 'setstr:job_choice:' + (state.job_choice || 'none') },
+        () => { if (chrome.runtime.lastError) {} }
+      );
+    } catch (e) {}
+  };
 
   const getSources = async () => {
     const [loader, module] = await Promise.all([
@@ -105,7 +116,7 @@
         <div class="mc-range"><span>倍率</span><input id="mc-dmg" type="range" min="1" max="100" step="1"><span id="mc-dmg-val">10x</span></div>
         <div class="mc-row"><label for="mc-job">轉職方向</label><select id="mc-job"><option value="none">不處理</option><option value="left">左（第一分支）</option><option value="right">右（第二分支）</option></select></div>
         <div class="mc-actions"><button id="mc-all-on">全部開啟</button><button id="mc-all-off">全部關閉</button></div>
-        <div class="mc-actions"><button id="mc-hot">熱更新掛件</button><button id="mc-reload-panel">重載面板</button></div>
+        <div class="mc-actions"><button id="mc-hot">熱更新（面板＋功能）</button></div>
         <div class="mc-note">建議單人使用。連線／排行榜風險自負；本工具不繞過伺服器驗證。</div>
       </div>`;
     document.documentElement.appendChild(root);
@@ -161,7 +172,9 @@
   };
 
   const renderJob = () => {
-    job.value = state.job_choice || 'none';
+    const valid = ['none', 'left', 'right'];
+    if (!valid.includes(state.job_choice)) state.job_choice = 'none';
+    job.value = state.job_choice;
   };
 
   const renderEnabled = () => {
@@ -182,10 +195,12 @@
     panelOpen = open;
     panel.hidden = !open;
     launcher.style.display = open ? 'none' : 'block';
+    try { sessionStorage.setItem('mc_panel_open', open ? '1' : '0'); } catch (e) {}
   };
 
   launcher.addEventListener('click', () => setPanelOpen(true));
   root.querySelector('#mc-close').addEventListener('click', () => setPanelOpen(false));
+  try { if (sessionStorage.getItem('mc_panel_open') === '1') setPanelOpen(true); } catch (e) {}
   allOn.addEventListener('click', () => {
     if (state.enabled === false) return;
     for (const f of FEATURES) state[f.key] = true;
@@ -216,24 +231,25 @@
     state.job_choice = job.value;
     saveSettings();
     post({ type: 'MC_SETSTR', key: 'job_choice', value: job.value });
+    // Older pages have an inject.js without MC_SETSTR; call the MAIN-world
+    // bridge through the background so the panel still works until reload.
+    sendJobChoice();
   });
   root.querySelector('#mc-hot').addEventListener('click', async () => {
     try {
       const module = await fetch(chrome.runtime.getURL('game/midgard_module.gd'), { cache: 'no-store' }).then((r) => r.text());
       post({ type: 'MC_RELOAD_MODULE', source: module });
-      statusEl.textContent = '已送出熱更新…';
+      setTimeout(sendJobChoice, 600);
+      statusEl.textContent = '已更新 module；重新載入面板…';
+      setTimeout(() => {
+        try {
+          chrome.runtime.sendMessage({ type: 'REINJECT_PANEL' }, () => {
+            if (chrome.runtime.lastError) {}
+          });
+        } catch (e) {}
+      }, 700);
     } catch (e) {
       statusEl.textContent = '熱更新失敗：' + e;
-    }
-  });
-  root.querySelector('#mc-reload-panel').addEventListener('click', () => {
-    try {
-      chrome.runtime.sendMessage({ type: 'REINJECT_PANEL' }, (res) => {
-        if (chrome.runtime.lastError) statusEl.textContent = '重載面板失敗：' + chrome.runtime.lastError.message;
-        else if (res && !res.ok) statusEl.textContent = '重載面板失敗：' + (res.error || 'unknown');
-      });
-    } catch (e) {
-      statusEl.textContent = '重載面板失敗（擴充功能已更新？請重新載入擴充功能）';
     }
   });
 
@@ -254,9 +270,14 @@
       const st = d.state || {};
       status = st.status || null;
       if (st.features && typeof st.features === 'object') {
-        // The loader is the source of truth after a hot reload.
+        // The loader is the source of truth after a hot reload, except
+        // job_choice: older bridges may send it as a boolean.
         for (const k of Object.keys(st.features)) {
-          if (k in state) state[k] = st.features[k];
+          if (!(k in state)) continue;
+          // The dropdown owns job_choice; loader echoes can be stale or boolean
+          // on an older bridge and would blank the select.
+          if (k === 'job_choice') continue;
+          state[k] = st.features[k];
         }
         renderToggles();
         renderDamage();
@@ -289,6 +310,7 @@
     try {
       const sources = await getSources();
       post({ type: 'MC_SRC', loader: sources.loader, module: sources.module, features: state });
+      sendJobChoice();
     } catch (e) {
       statusEl.textContent = '無法讀取掛件原始碼：' + e;
     }

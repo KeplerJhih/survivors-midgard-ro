@@ -159,12 +159,12 @@ window.__midgardCheatCmd('call:/root/Main:autopilot_input')
 
 ## 6. 熱更新
 
-- **module**：面板「熱更新掛件」→ loader 寫 `user://mc_module_<n>.gd` → `load()` → 換 Node。
-  遊戲不重開。
-- **面板 UI**：重新載入擴充功能 → 彈窗「重載頁內面板」或面板「重載面板」。
-  遊戲不重開。
+- 面板只有一個按鈕「熱更新（面板＋功能）」：
+  - **module**：抓最新 `midgard_module.gd` → loader 寫 `user://mc_module_<n>.gd` → `load()` → 換 Node。
+  - **面板 UI**：再送 `REINJECT_PANEL` → background 重新注入 `content.js`；面板自動重開。
+  - 遊戲不重開。
 - **loader**：autoload 只在啟動時載入；改它要重開遊戲。
-- **inject.js**：MAIN world 只在頁面載入時執行；改它要重開遊戲頁。
+- **inject.js**：MAIN world 只在頁面載入時執行；改它要重開遊戲頁；面板按鈕不會處理。
 
 ---
 
@@ -182,9 +182,9 @@ window.__midgardCheatCmd('call:/root/Main:autopilot_input')
 | 檔案 | 責任 | 改完要 |
 |---|---|---|
 | `extension/inject.js` | 引擎 hook、copyToFS、JS bridge | 重開遊戲頁 |
-| `extension/content.js` | 面板 UI、設定、訊息 | 重載面板 |
+| `extension/content.js` | 面板 UI、設定、訊息 | 熱更新（面板＋功能） |
 | `extension/game/midgard_loader.gd` | 穩定 loader、features、熱替換 | 重開遊戲 |
-| `extension/game/midgard_module.gd` | 所有功能邏輯 | 熱更新掛件 |
+| `extension/game/midgard_module.gd` | 所有功能邏輯 | 熱更新（面板＋功能） |
 | `extension/manifest.json` | MV3 權限、content scripts | 重載擴充功能 |
 | `tools/pck.py` | PCK 解包 | 不用 |
 | `docs/DEVELOPMENT.md` | 屬性、測試清單、踩坑 | 不用 |

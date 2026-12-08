@@ -13,17 +13,6 @@ document.getElementById('open').addEventListener('click', () => {
   chrome.tabs.create({ url: 'https://midgardsurvivors.com/play/?any' });
 });
 
-document.getElementById('reload').addEventListener('click', async () => {
-  const tab = await getActiveTab();
-  if (!onGameTab(tab)) { say('請先切到 Midgard Survivors 的頁面'); return; }
-  try {
-    await chrome.scripting.executeScript({ target: { tabId: tab.id }, files: ['content.js'] });
-    say('已重載面板；遊戲沒有重新載入');
-  } catch (e) {
-    say('重載失敗：' + e);
-  }
-});
-
 chrome.storage.local.get(['uaSpoof'], (r) => {
   ua.checked = !!(r && r.uaSpoof);
 });

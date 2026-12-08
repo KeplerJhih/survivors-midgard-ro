@@ -17,17 +17,23 @@ var local_features := {
 	"auto_continue": false,
 	"auto_loop": false,
 	"auto_interact": false,
+	"auto_next_portal": false,
 	"auto_quest": true,
+	"auto_checks": true,
 	"autopilot": false,
 	"damage_boost": false,
 	"damage_mult": 10.0,
 	"job_choice": "none",
 }
 var next_interact_at := 0.0
+var next_next_portal_at := 0.0
 var next_loop_at := 0.0
 var next_portal_scan_at := 0.0
+var next_checks_at := 0.0
+var next_job_ui_at := 0.0
 var portal_context_until := 0.0
 var was_enabled := true
+var pending_uncheck := false
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -65,7 +71,7 @@ func _send_key(code: int) -> void:
 	ev2.pressed = false
 	Input.parse_input_event(ev2)
 
-func _restore_defaults(p: Node) -> void:
+func _restore_defaults(m: Node, p: Node) -> void:
 	p.set("area_mult", 1.0)
 	p.set("area_over", 0.0)
 	p.set("cd_mult", 1.0)
@@ -78,6 +84,8 @@ func _restore_defaults(p: Node) -> void:
 	p.set("revives", 0)
 	p.set("dmg_mult", 1.0)
 	p.set("dmg_sum", 1.0)
+	if m != null:
+		m.set("autopilot", false)
 	print("[MC] plugin disabled; defaults restored")
 
 func _process(_dt: float) -> void:
@@ -90,18 +98,27 @@ func _process(_dt: float) -> void:
 	var f := _features()
 	if not bool(f.get("enabled", true)):
 		if was_enabled:
-			_restore_defaults(p)
+			_restore_defaults(m, p)
 			was_enabled = false
+			pending_uncheck = true
+		if pending_uncheck and Time.get_ticks_msec() > next_checks_at:
+			next_checks_at = Time.get_ticks_msec() + 1000
+			if _set_check("隨機選擇", false) or _set_check("Elegir al azar", false):
+				pending_uncheck = false
 		return
 	was_enabled = true
 	if f.get("autopilot", false):
 		m.set("autopilot", true)
+	if f.get("auto_checks", false) and Time.get_ticks_msec() > next_checks_at:
+		next_checks_at = Time.get_ticks_msec() + 500
+		_auto_checks()
 	var jc := str(f.get("job_choice", "none"))
 	if jc == "left" or jc == "right":
 		var jp := 0 if jc == "left" else 1
 		if int(p.get("job_path")) != jp:
 			p.set("job_path", jp)
 			print("[MC] job_path=", jp)
+		_auto_job_ui(jc)
 	if f.get("invincible", false):
 		p.set("dodge", 1.0)
 		p.set("perfect_dodge", 1.0)
@@ -139,6 +156,8 @@ func _process(_dt: float) -> void:
 		_auto_continue(m, p)
 	if f.get("auto_interact", false):
 		_auto_interact(m, p, f)
+	if f.get("auto_next_portal", false):
+		_auto_next_portal(m, p)
 	if f.get("auto_loop", false):
 		_auto_loop(m)
 
@@ -149,6 +168,9 @@ func _auto_continue(m: Node, p: Node) -> void:
 	if pending > 0 and offer is Array and offer.size() > 0 and now > next_level_at:
 		next_level_at = now + 350
 		_send_key(KEY_1)
+		return
+	if bool(m.get("running")) and now > next_continue_at and _press_reward_continue():
+		next_continue_at = now + 700
 		return
 	if not _features().get("auto_loop", false) and float(m.get("time")) > 0.0 and not bool(m.get("running")) and now > next_continue_at:
 		if _press_continue_button():
@@ -169,6 +191,63 @@ func _press_buttons(keywords: Array) -> bool:
 
 func _press_continue_button() -> bool:
 	return _press_buttons(["continuar", "continue", "繼續", "seguir", "siguiente"])
+
+func _pause_menu_visible() -> bool:
+	for b in get_tree().root.find_children("*", "BaseButton", true, false):
+		if b is BaseButton and b.is_visible_in_tree():
+			var t := str(b.get("text"))
+			if t.contains("放棄本局") or t.contains("隱藏選單") or t.contains("回報"):
+				return true
+	return false
+
+func _press_reward_continue() -> bool:
+	if _pause_menu_visible():
+		return false
+	for b in get_tree().root.find_children("*", "BaseButton", true, false):
+		if b is BaseButton and b.is_visible_in_tree():
+			var t := str(b.get("text")).to_lower()
+			if t.contains("繼續") or t.contains("continuar") or t.contains("continue") or t.contains("seguir"):
+				b.emit_signal("pressed")
+				print("[MC] reward continue: ", t)
+				return true
+	return false
+
+func _auto_checks() -> void:
+	for b in get_tree().root.find_children("*", "CheckBox", true, false):
+		if b is CheckBox and b.is_visible_in_tree():
+			var t := str(b.get("text"))
+			if t.contains("隨機選擇") or t.contains("Elegir al azar"):
+				if not b.button_pressed:
+					b.set_pressed_no_signal(true)
+					b.emit_signal("toggled", true)
+					print("[MC] auto check: ", t)
+
+func _auto_job_ui(jc: String) -> bool:
+	if Time.get_ticks_msec() < next_job_ui_at:
+		return false
+	var cards := []
+	for b in get_tree().root.find_children("*", "BaseButton", true, false):
+		if b is BaseButton and b.is_visible_in_tree() and b is Control:
+			var t := str(b.get("text"))
+			if t.is_empty() and b.size.x > 200.0 and b.size.y > 200.0:
+				cards.append(b)
+	if cards.size() != 2:
+		return false
+	cards.sort_custom(func(a, b): return a.global_position.x < b.global_position.x)
+	var target = cards[0] if jc == "left" else cards[1]
+	next_job_ui_at = Time.get_ticks_msec() + 1000
+	target.emit_signal("pressed")
+	print("[MC] job card pressed: ", jc)
+	return true
+
+func _set_check(substr: String, value: bool) -> bool:
+	for b in get_tree().root.find_children("*", "CheckBox", true, false):
+		if b is CheckBox and b.is_visible_in_tree() and str(b.get("text")).contains(substr):
+			b.set_pressed_no_signal(value)
+			b.emit_signal("toggled", value)
+			print("[MC] check ", substr, "=", value)
+			return true
+	return false
 
 func _finite_vec(v: Vector3) -> bool:
 	return absf(v.x) < 1e12 and absf(v.y) < 1e12 and absf(v.z) < 1e12
@@ -242,6 +321,27 @@ func _auto_interact(m: Node, p: Node, f: Dictionary) -> void:
 	if now < portal_context_until:
 		_press_buttons(["continuar", "continue", "siguiente", "seguir", "確認", "確定", "aceptar", "sí", "是", "好", "ok", "下一", "繼續"])
 
+func _auto_next_portal(m: Node, p: Node) -> void:
+	var now := Time.get_ticks_msec()
+	if now < next_next_portal_at:
+		return
+	next_next_portal_at = now + 400
+	var mvp := get_tree().root.get_node_or_null("Main/MvpRaid")
+	if mvp == null:
+		return
+	var state := str(mvp.get("state"))
+	if state == "idle" or state.is_empty():
+		return
+	var pp = mvp.get("portal_pos")
+	if not (pp is Vector3 and _finite_vec(pp)):
+		return
+	if p is Node3D and p.global_position.distance_to(pp) > 1.0:
+		p.global_position = pp
+		print("[MC] next portal jump")
+	if _press_buttons(["entrar", "entra", "enter", "進入", "进入", "join", "unirse", "傳送", "传"]):
+		return
+	_press_buttons(["continuar", "continue", "siguiente", "seguir", "確認", "確定", "aceptar", "sí", "是", "好", "ok", "下一", "繼續"])
+
 func _auto_loop(m: Node) -> void:
 	var now := Time.get_ticks_msec()
 	if now < next_loop_at:
@@ -253,7 +353,7 @@ func _auto_loop(m: Node) -> void:
 		return
 	if _press_buttons(["seguro", "confirmar", "sí", "是"]):
 		return
-	_press_buttons(["continuar", "continue", "siguiente", "seguir", "下一", "繼續", "retry", "再來", "volver a jugar"])
+	_press_buttons(["continuar", "continue", "siguiente", "seguir", "下一", "繼續", "retry", "再來", "再玩", "重新開始", "重新挑戰", "重新遊戲", "再次挑戰", "play again", "volver a jugar", "reintentar", "otra vez"])
 
 func _dump_methods(n: Node) -> void:
 	if n == null:
@@ -398,7 +498,13 @@ func cmd(args: Array) -> void:
 		var arr := []
 		for b in get_tree().root.find_children("*", "BaseButton", true, false):
 			if b is BaseButton and b.is_visible_in_tree():
-				arr.append({"path": str(b.get_path()), "text": str(b.get("text"))})
+				var checked = null
+				if b is CheckBox:
+					checked = b.button_pressed
+				var rect = null
+				if b is Control:
+					rect = {"x": b.global_position.x, "y": b.global_position.y, "w": b.size.x, "h": b.size.y}
+				arr.append({"path": str(b.get_path()), "text": str(b.get("text")), "checked": checked, "rect": rect})
 		if OS.has_feature("web"):
 			JavaScriptBridge.eval("window.__mcButtons = %s;" % JSON.stringify(arr))
 	elif cmd == "diag":
@@ -411,6 +517,10 @@ func cmd(args: Array) -> void:
 		_dump_methods_all(get_tree().root.get_node_or_null(cmd.substr(11)))
 	elif cmd.begins_with("props:"):
 		_dump_props(get_tree().root.get_node_or_null(cmd.substr(6)))
+	elif cmd.begins_with("check:"):
+		var parts := cmd.split(":")
+		if parts.size() >= 3:
+			_set_check(parts[1], parts[2] == "1")
 	elif cmd.begins_with("getprop:"):
 		_getprop(cmd)
 	elif cmd.begins_with("setprop:"):
@@ -445,6 +555,7 @@ func _diagjson() -> void:
 		d["auto_job"] = p.get("auto_job")
 		d["reborn"] = p.get("reborn")
 		d["enabled"] = _features().get("enabled", true)
+		d["job_choice"] = _features().get("job_choice", "none")
 		d["dmg_mult"] = p.get("dmg_mult")
 		d["cd_mult"] = p.get("cd_mult")
 		d["magnet"] = p.get("magnet")
@@ -463,6 +574,23 @@ func _diagjson() -> void:
 	if m != null:
 		d["time"] = m.get("time")
 		d["running"] = m.get("running")
+		d["autopilot"] = m.get("autopilot")
+		d["stage_id"] = m.get("stage_id")
+		d["endless"] = m.get("endless")
+		var mvp = get_tree().root.get_node_or_null("Main/MvpRaid")
+		if mvp != null:
+			d["mvp_state"] = str(mvp.get("state"))
+			d["mvp_id"] = str(mvp.get("mvp"))
+			d["mvp_portal"] = str(mvp.get("portal_pos"))
+			d["mvp_sealed"] = bool(mvp.get("portal_sealed"))
+	var save = get_tree().root.get_node_or_null("Save")
+	if save != null:
+		for k in ["auto_job", "job_path", "class_level", "auto_skill", "random_pick", "auto_pick"]:
+			d["save_" + k] = save.get(k)
+	var gd = get_tree().root.get_node_or_null("GameData")
+	if gd != null:
+		for k in ["auto_job", "job_path", "class_level"]:
+			d["gd_" + k] = gd.get(k)
 	if OS.has_feature("web"):
 		JavaScriptBridge.eval("window.__mcDiag = %s;" % JSON.stringify(d))
 

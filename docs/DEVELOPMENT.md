@@ -51,8 +51,10 @@
 3. loader 把 source 寫到 `user://mc_module_<n>.gd`。
 4. `load()` 新腳本、`queue_free()` 舊節點、建立新 `Node` 並掛上新腳本。
 5. `features` 保留在 loader，新 module 直接沿用。
+6. 同一個「熱更新（面板＋功能）」按鈕再送 `REINJECT_PANEL`，background 重新注入 `content.js`；面板自動重開。
 
 用不同檔名（`<n>`）避免 GDScript 的 script cache 問題。
+`inject.js` 與 `midgard_loader.gd` 不在這個流程內；改到它們時由使用者自行重開遊戲頁。
 
 ## 已驗證的遊戲屬性
 
@@ -94,16 +96,18 @@
 
 | 功能 | 實作 |
 |---|---|
-| 插件總開關 | `features.enabled`；關閉時 module 停止套用，並把 area／cd／magnet／dodge／shield／dmg 等常用值還原 |
+| 插件總開關 | `features.enabled`；關閉時 module 停止套用，把 area／cd／magnet／dodge／shield／dmg 等常用值還原，並設 `Main.autopilot=false`、取消「隨機選擇」 |
 | 全圖打怪 | `area_mult` / `area_over` 設 9999，每幀重設 |
 | 全圖吸物 | `magnet` 9999、`pickup_area` 999，pickup `pull=true` |
 | 自動撿物到腳下 | 把 pickup 的 `node.global_position` 設到玩家位置 |
 | 無敵 | `dodge` / `perfect_dodge` = 1、`shield` 99999、`aegis_charges`/`revives` 99 |
 | 技能無冷卻 | `cd_mult` = 0，技能字典 `cd` = 0 |
-| 自動按繼續 | `pending_levels>0` + `offer` 非空時送 `KEY_1`；結算畫面按含「繼續」的按鈕 |
-| 自動輪迴 | `running=false` 且 `time>0` 時，優先按 Rebirth／輪迴，其次按繼續／下一 |
+| 自動按繼續 | `pending_levels>0` + `offer` 非空時送 `KEY_1`；結算與進行中的寶箱／獎勵彈窗按含「繼續」的按鈕；暫停選單（放棄本局／隱藏選單／回報）不按 |
+| 自動輪迴 | `running=false` 且 `time>0` 時，優先按 Rebirth／輪迴，其次按繼續／下一／死亡結算的「再玩一次」；「不存放就離開？」不自動按，避免丟失戰利品 |
 | 自動進傳送點／選項 | `Main/MvpRaid` 的 `portal_sealed`／`portal_pos`／`state`；必要時 `unseal_portal()`、`to_center()`、把玩家移到 `portal_pos`；再按「進入／Entrar／確認」白名單按鈕 |
+| 自動進 MVP 下一層傳送門 | `auto_next_portal`：MvpRaid `state` 非 idle 且 `portal_pos` 有限時，把玩家移到 `portal_pos` 並按進入／確認；不處理「返回地圖」NPC |
 | 自動接 NPC 任務 | 掃可見按鈕，偵測「我來幫忙！／先不要／Te ayudo／Ahora no」等任務選項；`auto_quest` 開啟時按接受，關閉時不動作 |
+| 自動勾選：隨機選擇 | 掃可見 `CheckBox`，只勾「隨機選擇」並送 `toggled`；累積強化／累積寶箱不碰 |
 | 轉職方向 | `job_choice` = none／left／right；left 寫入 `job_path=0`，right 寫入 `job_path=1`。搭配遊戲內「自動轉職（Cambiar de oficio solo）」在所選分頁轉職 |
 | 傷害倍率 | `dmg_mult` / `dmg_sum` = 面板數值（1–100） |
 | 自動戰鬥 | `Main.autopilot = true`（實驗） |
@@ -120,14 +124,16 @@ SceneTree，掛件仍要能跑，且要在遊戲結算屬性之後覆寫。
 - [x] 全圖吸物：pickups 歸零。
 - [x] 無敵：`taken=0`、HP 滿、`tampered=false`。
 - [x] 技能無冷卻：`cd_mult=0`、傷害次數明顯增加。
-- [x] 自動按繼續：`pending_levels` 自動歸零。
-- [x] 熱更新：loader 換 module，未重新載入 Godot。
+- [x] 自動按繼續：`pending_levels` 自動歸零；進行中的寶箱獎勵彈窗「繼續」實測會按（Lv12→13、時間 52→58）。
+- [x] 熱更新（面板＋功能）：loader 換 module + `content.js` 重新注入，未重新載入 Godot。
 - [x] 傷害倍率：`dmg_mult` 可穩定寫入 10.0；`tampered=false`（實際傷害數字待實機比對）。
 - [x] 自動接 NPC 任務：實機「主廚的推車」對話自動按「我來幫忙！」，任務開始、遊戲繼續。
-- [x] 插件總開關：關閉後 `enabled=false`、area/cd/magnet/dodge 還原；再開啟恢復套用。
-- [ ] 轉職方向：面板寫入 `job_path` 0／1；實際自動轉職門檻與左右分支待驗證。
-- [ ] 自動輪迴：需實際破關／結算畫面確認按鈕文字與流程。
-- [ ] 自動進傳送點／選項：需實際 MVP／Boss 傳送點確認 `portal_pos`、`portal_sealed` 與按鈕文字。
+- [x] 插件總開關：關閉後 `enabled=false`、area/cd/magnet/dodge 還原，且 `autopilot=false`、隨機選擇取消；再開啟恢復套用。
+- [x] 轉職方向：Base Lv 20 轉職畫面自動按右邊卡片，`job2=Crusader`、`job_path=1`；面板下拉只接受 `none/left/right`，不再變空白。
+- [x] 自動勾選：只勾「隨機選擇」；累積強化／累積寶箱維持 false。
+- [ ] 自動輪迴：死亡結算的「再玩一次」已加入白名單；「不存放就離開？」不自動按（避免丟失戰利品），需決定是否加自動放棄開關。
+- [ ] 自動進傳送點／選項：需實際 MVP／Boss 傳送點確認 `portal_pos`、`portal_sealed` 與按鈕文字；本次在 MVP 戰死亡，兩個傳送點未開啟。
+- [ ] 自動進 MVP 下一層傳送門：MVP 打完 `state=won`、`portal_pos=(-87,0,84.8)`；開關開啟後應走尼芙菲姆傳送門，不走「返回地圖」。
 - [ ] 自動戰鬥：`Main.autopilot=true` 的行為需實機確認。
 - [ ] 面板 + popup 在 Chrome / Edge 載入測試。
 
