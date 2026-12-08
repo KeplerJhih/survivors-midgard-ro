@@ -12,6 +12,7 @@ var features := {
 	"auto_continue": false,
 	"auto_loop": false,
 	"auto_interact": false,
+	"auto_quest": true,
 	"autopilot": false,
 	"damage_boost": false,
 	"damage_mult": 10.0,
@@ -74,7 +75,9 @@ func _on_cmd(args: Array) -> void:
 		var parts := cmd.split(":")
 		if parts.size() >= 3:
 			var key := parts[1]
-			if features.has(key) and key != "damage_mult":
+			if key != "damage_mult":
+				# Allow features added by a hot-reloaded module without
+				# restarting the game to add them to this loader's defaults.
 				features[key] = (parts[2] == "1" or parts[2] == "true")
 				_publish()
 				return

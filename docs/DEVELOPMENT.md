@@ -96,6 +96,7 @@
 | 自動按繼續 | `pending_levels>0` + `offer` 非空時送 `KEY_1`；結算畫面按含「繼續」的按鈕 |
 | 自動輪迴 | `running=false` 且 `time>0` 時，優先按 Rebirth／輪迴，其次按繼續／下一 |
 | 自動進傳送點／選項 | `Main/MvpRaid` 的 `portal_sealed`／`portal_pos`／`state`；必要時 `unseal_portal()`、`to_center()`、把玩家移到 `portal_pos`；再按「進入／Entrar／確認」白名單按鈕 |
+| 自動接 NPC 任務 | 掃可見按鈕，偵測「我來幫忙！／先不要／Te ayudo／Ahora no」等任務選項；`auto_quest` 開啟時按接受，關閉時不動作 |
 | 傷害倍率 | `dmg_mult` / `dmg_sum` = 面板數值（1–100） |
 | 自動戰鬥 | `Main.autopilot = true`（實驗） |
 
@@ -114,6 +115,7 @@ SceneTree，掛件仍要能跑，且要在遊戲結算屬性之後覆寫。
 - [x] 自動按繼續：`pending_levels` 自動歸零。
 - [x] 熱更新：loader 換 module，未重新載入 Godot。
 - [x] 傷害倍率：`dmg_mult` 可穩定寫入 10.0；`tampered=false`（實際傷害數字待實機比對）。
+- [x] 自動接 NPC 任務：實機「主廚的推車」對話自動按「我來幫忙！」，任務開始、遊戲繼續。
 - [ ] 自動輪迴：需實際破關／結算畫面確認按鈕文字與流程。
 - [ ] 自動進傳送點／選項：需實際 MVP／Boss 傳送點確認 `portal_pos`、`portal_sealed` 與按鈕文字。
 - [ ] 自動戰鬥：`Main.autopilot=true` 的行為需實機確認。

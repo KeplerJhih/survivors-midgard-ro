@@ -16,6 +16,7 @@ var local_features := {
 	"auto_continue": false,
 	"auto_loop": false,
 	"auto_interact": false,
+	"auto_quest": true,
 	"autopilot": false,
 	"damage_boost": false,
 	"damage_mult": 10.0,
@@ -31,7 +32,12 @@ func _ready() -> void:
 	print("[MC] module ready")
 
 func _features() -> Dictionary:
-	return features_ref if features_ref is Dictionary else local_features
+	if features_ref is Dictionary:
+		var out := local_features.duplicate()
+		for k in features_ref.keys():
+			out[k] = features_ref[k]
+		return out
+	return local_features
 
 func _main() -> Node:
 	return get_tree().root.get_node_or_null("Main")
@@ -102,7 +108,7 @@ func _process(_dt: float) -> void:
 	if f.get("auto_continue", false):
 		_auto_continue(m, p)
 	if f.get("auto_interact", false):
-		_auto_interact(m, p)
+		_auto_interact(m, p, f)
 	if f.get("auto_loop", false):
 		_auto_loop(m)
 
@@ -137,11 +143,34 @@ func _press_continue_button() -> bool:
 func _finite_vec(v: Vector3) -> bool:
 	return absf(v.x) < 1e12 and absf(v.y) < 1e12 and absf(v.z) < 1e12
 
-func _auto_interact(m: Node, p: Node) -> void:
+func _try_quest() -> bool:
+	var accept = null
+	var decline := false
+	for b in get_tree().root.find_children("*", "BaseButton", true, false):
+		if b is BaseButton and b.is_visible_in_tree():
+			var t := str(b.get("text")).to_lower()
+			if t.is_empty():
+				continue
+			if t.contains("我來幫忙") or t.contains("我來幫") or t.contains("te ayudo") or t.contains("ayudar") or t.contains("aceptar") or t.contains("acepto") or t.contains("接受") or t.contains("接下"):
+				accept = b
+			if t.contains("先不要") or t.contains("ahora no") or t.contains("拒絕") or t.contains("cancelar"):
+				decline = true
+	if accept == null:
+		return false
+	var at := str(accept.get("text")).to_lower()
+	if at.contains("我來幫忙") or at.contains("我來幫") or at.contains("te ayudo") or decline:
+		accept.emit_signal("pressed")
+		print("[MC] quest accept: ", accept.get("text"))
+		return true
+	return false
+
+func _auto_interact(m: Node, p: Node, f: Dictionary) -> void:
 	var now := Time.get_ticks_msec()
 	if now < next_interact_at:
 		return
 	next_interact_at = now + 500
+	if f.get("auto_quest", false) and _try_quest():
+		return
 	var context := false
 	var mvp := get_tree().root.get_node_or_null("Main/MvpRaid")
 	if mvp != null:
