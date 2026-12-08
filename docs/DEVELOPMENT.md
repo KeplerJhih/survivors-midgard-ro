@@ -1,0 +1,116 @@
+# 開發與維護筆記
+
+## 遊戲技術棧（調查結果）
+
+- 入口：`https://midgardsurvivors.com/play/`；`/` 只是行銷首頁。
+- **Godot 4.7.2 Web export**，不是 JS 遊戲。
+- 主要檔案：
+  - `https://updates.midgardsurvivors.com/web/0.3.5/index.wasm`（約 1.5MB）
+  - `index.pck`（約 33.6MB；518 個檔案、218 個 `.gdc` GDScript）
+  - 啟動包：`ui` / `sprites` / `fx` / `sfx`（約 111MB）
+  - 後續載入：地圖、BGM、mobs / models / robes。
+- PCK 格式 v4，flags=2（relative file base），**目錄沒有加密**。
+- `.gdc` 是 zstd 壓縮的 GDScript token buffer；可用 `tools/pck.py` 解包，
+  用 `tail -c +13 file.gdc | zstd -d` 取得 token buffer。
+- Autoload：`Updater`、`GameData`、`RoAssets`、`Save`。
+- 遊戲有線上功能：`net_sync`、relay、town channel、party、leaderboard、cloud save；
+  `user://server_flags.json` 有 `banned` 欄位。
+- 遊戲內已有部分 QoL：`auto_pick`、`endless_auto_pick`、`autocast`、`auto_upgrade`、
+  `auto_equip`、`auto_sell`；debug menu 在正式版按 `Alt+F1` 無效。
+
+## 注入方式
+
+不用改 `index.pck`、不用下載整包、不用本機 server。
+
+1. `inject.js`（MAIN world）在 `document_start` 攔截 `window.__midgardEngine` 的指派。
+2. 包裝 engine 的 `start()`，在真正啟動前用 `engine.copyToFS()` 寫入：
+   - `/midgard_loader.gd`
+   - `/midgard_module.gd`
+   - `/override.cfg`（`[autoload] MidgardCheat="*res://midgard_loader.gd"`）
+   - `/mc_settings.json`（面板儲存的開關）
+3. Godot 啟動時讀 `res://override.cfg`，把 loader 當 autoload 載入。
+4. loader 載入 `res://midgard_module.gd`，並透過 `JavaScriptBridge` 暴露
+   `window.__midgardCheatCmd` / `window.__midgardCheatReload`。
+
+`override.cfg` 在 Web export 會被讀取（POC 已驗證）；文字 `.gd` 在 export build
+也能由 GDScript loader 載入（POC 已驗證）。
+
+## 熱更新
+
+`midgard_loader.gd` 只負責：
+
+- 保存 `features` 狀態（開關 + 傷害倍率）。
+- 載入/替換 module。
+- 提供 JS bridge。
+- 每秒 publish 狀態給面板。
+
+`midgard_module.gd` 每次熱更新時：
+
+1. 面板抓最新的 `.gd` 原始碼，post `MC_RELOAD_MODULE`。
+2. `inject.js` 呼叫 `window.__midgardCheatReload(source)`。
+3. loader 把 source 寫到 `user://mc_module_<n>.gd`。
+4. `load()` 新腳本、`queue_free()` 舊節點、建立新 `Node` 並掛上新腳本。
+5. `features` 保留在 loader，新 module 直接沿用。
+
+用不同檔名（`<n>`）避免 GDScript 的 script cache 問題。
+
+## 已驗證的遊戲屬性
+
+玩家節點（`Main.heroes[0]`，實際路徑類似
+`/root/Main/@Node3D@164/@Node3D@...`）：
+
+- `hp` / `max_hp`
+- `dodge`、`perfect_dodge`、`shield`、`aegis_charges`、`revives`
+- `cd_mult`、`skills`（Dictionary，每個技能有 `level`、`cd`）
+- `dmg_mult`、`dmg_sum`
+- `magnet`、`pickup_area`
+- `area_mult`、`area_over`
+- `tampered`（遊戲自己的「HP 被外部修改」標記）
+- `pending_levels`、`offer`（升級選項）
+
+`Main`：
+
+- `heroes`（Array）
+- `enemies`（Array of Node3D，`enemy.gd`；有 `hp`、`max_hp`、`dead`、`def`）
+- `pickups`（Array of Dictionary；有 `node`、`kind`、`id`、`pull`、`hop_from`、`hop_to`）
+- `kills`、`time`、`running`、`autopilot`
+- `meter_stats`（傷害統計）
+
+## 功能對應
+
+| 功能 | 實作 |
+|---|---|
+| 全圖打怪 | `area_mult` / `area_over` 設 9999，每幀重設 |
+| 全圖吸物 | `magnet` 9999、`pickup_area` 999，pickup `pull=true` |
+| 自動撿物到腳下 | 把 pickup 的 `node.global_position` 設到玩家位置 |
+| 無敵 | `dodge` / `perfect_dodge` = 1、`shield` 99999、`aegis_charges`/`revives` 99 |
+| 技能無冷卻 | `cd_mult` = 0，技能字典 `cd` = 0 |
+| 自動按繼續 | `pending_levels>0` + `offer` 非空時送 `KEY_1`；結算畫面按含「繼續」的按鈕 |
+| 傷害倍率 | `dmg_mult` / `dmg_sum` = 面板數值（1–100） |
+| 自動戰鬥 | `Main.autopilot = true`（實驗） |
+
+`process_mode = PROCESS_MODE_ALWAYS` + `process_priority = 1000`：升級畫面會暫停
+SceneTree，掛件仍要能跑，且要在遊戲結算屬性之後覆寫。
+
+## 測試清單
+
+- [x] `override.cfg` + 文字 GDScript autoload 在 Web export 可載入。
+- [x] `JavaScriptBridge` 雙向通訊。
+- [x] 場景樹 dump / 玩家、敵人、pickup 屬性。
+- [x] 全圖打怪：擊殺數快速上升、敵人數維持低檔。
+- [x] 全圖吸物：pickups 歸零。
+- [x] 無敵：`taken=0`、HP 滿、`tampered=false`。
+- [x] 技能無冷卻：`cd_mult=0`、傷害次數明顯增加。
+- [x] 自動按繼續：`pending_levels` 自動歸零。
+- [x] 熱更新：loader 換 module，未重新載入 Godot。
+- [ ] 傷害倍率：需在正式擴充功能載入後做一次實機確認（看 `meter_stats.best` 或傷害數字）。
+- [ ] 自動戰鬥：`Main.autopilot=true` 的行為需實機確認。
+- [ ] 面板 + popup 在 Chrome / Edge 載入測試。
+
+## 遊戲更新時怎麼修
+
+1. 先看 Console 的 `[MC]` 錯誤與面板狀態。
+2. 用 `window.__midgardCheatCmd('diag')` 看 `Main` / `heroes` / `enemies` / `pickups`。
+3. 若屬性改名，改 `midgard_module.gd` 裡的屬性字串；不用動 loader/inject。
+4. 若是 Godot loader 或 `override.cfg` 行為改變，才需要改 loader/inject，並重開遊戲。
+5. 重新測試「無敵是否 `tampered=false`」與「全圖打怪是否仍會掉寶」。

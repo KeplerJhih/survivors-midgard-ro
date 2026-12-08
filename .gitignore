@@ -1,0 +1,12 @@
+# Investigation artifacts (large game files)
+recon/
+
+# Build output
+dist/
+
+# OS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc

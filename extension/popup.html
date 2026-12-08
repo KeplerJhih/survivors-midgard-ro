@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<style>
+  :root { color-scheme: dark; }
+  body { margin: 0; width: 280px; padding: 14px; background: #0b1220; color: #e8eefc; font: 13px/1.5 -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; }
+  h1 { margin: 0 0 4px; font-size: 15px; }
+  p { margin: 0 0 10px; color: #8fa4c6; font-size: 12px; }
+  button { width: 100%; padding: 8px 10px; margin: 4px 0; border: 1px solid #3d557d; border-radius: 8px; background: #1e304e; color: #d8e6fb; cursor: pointer; font-size: 13px; }
+  button:hover { background: #2c4670; }
+  .row { display: flex; align-items: center; gap: 8px; margin: 10px 0; }
+  .row input { accent-color: #5aa9ff; }
+  .note { margin-top: 10px; color: #7488a8; font-size: 11px; }
+  #msg { min-height: 16px; color: #9fd0ff; font-size: 12px; margin-top: 8px; }
+</style>
+</head>
+<body>
+  <h1>Midgard Cheats</h1>
+  <p>建議單人使用。連線／排行榜風險自負。</p>
+  <button id="open">開啟遊戲（/?any，桌面可用）</button>
+  <div class="row"><input id="ua" type="checkbox"><label for="ua">假裝 iPhone UA（需重新整理頁面）</label></div>
+  <button id="reload">重載頁內面板（不重開遊戲）</button>
+  <div id="msg"></div>
+  <div class="note">安裝後請先開一次遊戲；之後可用面板的「熱更新掛件」與「重載面板」更新掛件，不需重開遊戲。</div>
+  <script src="popup.js"></script>
+</body>
+</html>
