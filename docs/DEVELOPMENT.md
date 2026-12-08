@@ -67,6 +67,12 @@
 - `area_mult`、`area_over`
 - `tampered`（遊戲自己的「HP 被外部修改」標記）
 - `pending_levels`、`offer`（升級選項）
+- `job_path`（0=Knight／Lord Knight，1=Crusader／Paladin）
+- `job2`（目前二轉資料）、`job_auto_skill`、`auto_job`
+- `look.job2` / `look.job2_alt`（兩個分支的 `id`、`start`、`trans`）
+
+遊戲的「Cambiar de oficio solo（自動轉職）」會搭配「Elegir al azar（隨機選擇）」，
+在 Base Lv 門檻時轉到**所選分頁的路線**，所以面板的「轉職方向」就是寫 `job_path`。
 
 `Main`：
 
@@ -88,6 +94,7 @@
 
 | 功能 | 實作 |
 |---|---|
+| 插件總開關 | `features.enabled`；關閉時 module 停止套用，並把 area／cd／magnet／dodge／shield／dmg 等常用值還原 |
 | 全圖打怪 | `area_mult` / `area_over` 設 9999，每幀重設 |
 | 全圖吸物 | `magnet` 9999、`pickup_area` 999，pickup `pull=true` |
 | 自動撿物到腳下 | 把 pickup 的 `node.global_position` 設到玩家位置 |
@@ -97,6 +104,7 @@
 | 自動輪迴 | `running=false` 且 `time>0` 時，優先按 Rebirth／輪迴，其次按繼續／下一 |
 | 自動進傳送點／選項 | `Main/MvpRaid` 的 `portal_sealed`／`portal_pos`／`state`；必要時 `unseal_portal()`、`to_center()`、把玩家移到 `portal_pos`；再按「進入／Entrar／確認」白名單按鈕 |
 | 自動接 NPC 任務 | 掃可見按鈕，偵測「我來幫忙！／先不要／Te ayudo／Ahora no」等任務選項；`auto_quest` 開啟時按接受，關閉時不動作 |
+| 轉職方向 | `job_choice` = none／left／right；left 寫入 `job_path=0`，right 寫入 `job_path=1`。搭配遊戲內「自動轉職（Cambiar de oficio solo）」在所選分頁轉職 |
 | 傷害倍率 | `dmg_mult` / `dmg_sum` = 面板數值（1–100） |
 | 自動戰鬥 | `Main.autopilot = true`（實驗） |
 
@@ -116,6 +124,8 @@ SceneTree，掛件仍要能跑，且要在遊戲結算屬性之後覆寫。
 - [x] 熱更新：loader 換 module，未重新載入 Godot。
 - [x] 傷害倍率：`dmg_mult` 可穩定寫入 10.0；`tampered=false`（實際傷害數字待實機比對）。
 - [x] 自動接 NPC 任務：實機「主廚的推車」對話自動按「我來幫忙！」，任務開始、遊戲繼續。
+- [x] 插件總開關：關閉後 `enabled=false`、area/cd/magnet/dodge 還原；再開啟恢復套用。
+- [ ] 轉職方向：面板寫入 `job_path` 0／1；實際自動轉職門檻與左右分支待驗證。
 - [ ] 自動輪迴：需實際破關／結算畫面確認按鈕文字與流程。
 - [ ] 自動進傳送點／選項：需實際 MVP／Boss 傳送點確認 `portal_pos`、`portal_sealed` 與按鈕文字。
 - [ ] 自動戰鬥：`Main.autopilot=true` 的行為需實機確認。

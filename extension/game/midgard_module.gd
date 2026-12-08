@@ -8,6 +8,7 @@ var features_ref = null
 var next_level_at := 0.0
 var next_continue_at := 0.0
 var local_features := {
+	"enabled": true,
 	"map_attack": false,
 	"map_vacuum": false,
 	"auto_pickup": false,
@@ -20,11 +21,13 @@ var local_features := {
 	"autopilot": false,
 	"damage_boost": false,
 	"damage_mult": 10.0,
+	"job_choice": "none",
 }
 var next_interact_at := 0.0
 var next_loop_at := 0.0
 var next_portal_scan_at := 0.0
 var portal_context_until := 0.0
+var was_enabled := true
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -62,6 +65,21 @@ func _send_key(code: int) -> void:
 	ev2.pressed = false
 	Input.parse_input_event(ev2)
 
+func _restore_defaults(p: Node) -> void:
+	p.set("area_mult", 1.0)
+	p.set("area_over", 0.0)
+	p.set("cd_mult", 1.0)
+	p.set("magnet", 5.0)
+	p.set("pickup_area", 1.0)
+	p.set("dodge", 0.0)
+	p.set("perfect_dodge", 0.0)
+	p.set("shield", 0.0)
+	p.set("aegis_charges", 0)
+	p.set("revives", 0)
+	p.set("dmg_mult", 1.0)
+	p.set("dmg_sum", 1.0)
+	print("[MC] plugin disabled; defaults restored")
+
 func _process(_dt: float) -> void:
 	var m := _main()
 	if m == null:
@@ -70,8 +88,20 @@ func _process(_dt: float) -> void:
 	if p == null:
 		return
 	var f := _features()
+	if not bool(f.get("enabled", true)):
+		if was_enabled:
+			_restore_defaults(p)
+			was_enabled = false
+		return
+	was_enabled = true
 	if f.get("autopilot", false):
 		m.set("autopilot", true)
+	var jc := str(f.get("job_choice", "none"))
+	if jc == "left" or jc == "right":
+		var jp := 0 if jc == "left" else 1
+		if int(p.get("job_path")) != jp:
+			p.set("job_path", jp)
+			print("[MC] job_path=", jp)
 	if f.get("invincible", false):
 		p.set("dodge", 1.0)
 		p.set("perfect_dodge", 1.0)
@@ -339,6 +369,12 @@ func cmd(args: Array) -> void:
 			local_features["damage_mult"] = clampf(float(parts[2]), 1.0, 100.0)
 			print("[MC] local damage_mult=", local_features["damage_mult"])
 			return
+	if cmd.begins_with("setstr:"):
+		var parts := cmd.split(":")
+		if parts.size() >= 3:
+			local_features[parts[1]] = parts[2]
+			print("[MC] local ", parts[1], "=", parts[2])
+			return
 	if cmd == "dump":
 		print("[MC] features=", features_ref)
 		var m := _main()
@@ -367,6 +403,8 @@ func cmd(args: Array) -> void:
 			JavaScriptBridge.eval("window.__mcButtons = %s;" % JSON.stringify(arr))
 	elif cmd == "diag":
 		_diag()
+	elif cmd == "diagjson":
+		_diagjson()
 	elif cmd.begins_with("methods:"):
 		_dump_methods(get_tree().root.get_node_or_null(cmd.substr(8)))
 	elif cmd.begins_with("methodsall:"):
@@ -392,6 +430,41 @@ func _diag() -> void:
 		var es = m.get("enemies")
 		var ps = m.get("pickups")
 		print("[MC] enemies=", es.size() if es is Array else -1, " pickups=", ps.size() if ps is Array else -1, " kills=", m.get("kills"), " time=", m.get("time"))
+
+func _diagjson() -> void:
+	var d := {}
+	var m := _main()
+	var p := _player(m)
+	if p != null:
+		d["player_path"] = str(p.get_path())
+		d["level"] = p.get("level")
+		d["class_level"] = p.get("class_level")
+		d["job_path"] = p.get("job_path")
+		d["job2"] = p.get("job2")
+		d["job_auto_skill"] = p.get("job_auto_skill")
+		d["auto_job"] = p.get("auto_job")
+		d["reborn"] = p.get("reborn")
+		d["enabled"] = _features().get("enabled", true)
+		d["dmg_mult"] = p.get("dmg_mult")
+		d["cd_mult"] = p.get("cd_mult")
+		d["magnet"] = p.get("magnet")
+		d["dodge"] = p.get("dodge")
+		d["area_mult"] = p.get("area_mult")
+		var look = p.get("look")
+		if look is Dictionary:
+			var j2 = look.get("job2", {})
+			var j2a = look.get("job2_alt", {})
+			if j2 is Dictionary:
+				d["look_job2"] = j2.get("id", "")
+				d["look_job2_name"] = j2.get("name", "")
+			if j2a is Dictionary:
+				d["look_job2_alt"] = j2a.get("id", "")
+				d["look_job2_alt_name"] = j2a.get("name", "")
+	if m != null:
+		d["time"] = m.get("time")
+		d["running"] = m.get("running")
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__mcDiag = %s;" % JSON.stringify(d))
 
 func status() -> Dictionary:
 	var m := _main()

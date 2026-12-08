@@ -58,6 +58,7 @@ macOS / Windows 的 Chrome、Edge 都用同一份 `extension/`。
 
 | 開關 | 作用 |
 |---|---|
+| 插件總開關 | 面板最上方「插件啟用」；關閉後停止套用所有功能，面板保留可再開 |
 | 全圖打怪 | 把 `area_mult` / `area_over` 拉高，技能打全圖 |
 | 全圖吸物 | 掉落物吸到腳下 |
 | 自動撿物到腳下 | 直接移動 pickup 節點到玩家位置 |
@@ -67,11 +68,12 @@ macOS / Windows 的 Chrome、Edge 都用同一份 `extension/`。
 | 自動輪迴 | 破關後優先按 Rebirth／輪迴，其次按繼續／下一 |
 | 自動進傳送點／選項 | Boss 傳送點、`portal` 節點、進入／確認選項自動處理 |
 | 自動接 NPC 任務 | 偵測「我來幫忙！／先不要」等任務對話並自動接受 |
+| 轉職方向 | 不處理／左（第一分支）／右（第二分支），寫入 `job_path` 0／1，搭配遊戲內自動轉職 |
 | 傷害倍率 | 開關 + 1–100 倍滑桿，寫入 `dmg_mult` / `dmg_sum` |
 | 自動戰鬥（實驗） | 設定遊戲內建 `Main.autopilot` |
 
 面板預設開啟：全圖打怪、全圖吸物、自動撿物、無敵、技能無冷卻、自動按繼續、自動接 NPC 任務。
-預設關閉：自動輪迴、自動進傳送點／選項、傷害倍率、自動戰鬥，可自行開關。
+預設關閉：自動輪迴、自動進傳送點／選項、傷害倍率、自動戰鬥；轉職方向預設「不處理」，可自行選左／右。
 
 ---
 
@@ -109,6 +111,7 @@ dist/midgard-cheats-<version>.zip
 | `extension/` | Chrome / Edge 擴充功能（要載入的目錄） |
 | `extension/game/midgard_loader.gd` | 穩定 loader，負責熱替換 module |
 | `extension/game/midgard_module.gd` | 所有功能邏輯，可熱更新 |
+| `docs/HOW_IT_WORKS.md` | 注入原理、功能對應、怎麼加／改功能 |
 | `docs/DEVELOPMENT.md` | 開發、除錯、遊戲屬性筆記 |
 | `tools/build_extension.py` | 打包擴充功能 |
 | `tools/pck.py` | 調查用的 PCK 解析器 |

@@ -4,6 +4,7 @@ extends Node
 # The cheat logic lives in midgard_module.gd and can be hot-swapped at runtime.
 
 var features := {
+	"enabled": true,
 	"map_attack": false,
 	"map_vacuum": false,
 	"auto_pickup": false,
@@ -16,6 +17,7 @@ var features := {
 	"autopilot": false,
 	"damage_boost": false,
 	"damage_mult": 10.0,
+	"job_choice": "none",
 }
 
 var module: Node
@@ -89,6 +91,12 @@ func _on_cmd(args: Array) -> void:
 				features[key] = clampf(float(parts[2]), 1.0, 100.0)
 				_publish()
 				return
+	if cmd.begins_with("setstr:"):
+		var parts := cmd.split(":")
+		if parts.size() >= 3:
+			features[parts[1]] = parts[2]
+			_publish()
+			return
 	if cmd == "state":
 		_publish()
 		return

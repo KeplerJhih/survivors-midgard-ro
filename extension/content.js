@@ -28,6 +28,8 @@
   ];
   const DEFAULTS = Object.fromEntries(FEATURES.map((f) => [f.key, f.def]));
   DEFAULTS.damage_mult = 10;
+  DEFAULTS.job_choice = 'none';
+  DEFAULTS.enabled = true;
 
   let state = { ...DEFAULTS };
   let status = null;
@@ -77,12 +79,17 @@
         .mc-title { font-weight: 800; letter-spacing: .02em; color: #cfe2ff; }
         #mc-close { border: 0; background: transparent; color: #8aa0c4; font-size: 18px; line-height: 1; cursor: pointer; padding: 0 2px; }
         #mc-status { min-height: 30px; margin: 2px 0 8px; padding: 6px 8px; border-radius: 8px; background: rgba(30, 48, 78, .55); color: #a9c8f2; white-space: pre-line; line-height: 1.4; }
+        .mc-master { display: flex; align-items: center; justify-content: space-between; margin: 2px 0 6px; padding: 6px 8px; border-radius: 8px; background: rgba(42, 70, 112, .5); color: #cfe2ff; font-weight: 700; }
+        .mc-master label { display: flex; align-items: center; gap: 6px; cursor: pointer; }
+        .mc-master input { width: 16px; height: 16px; accent-color: #5aa9ff; }
+        .mc-master span { font-size: 11px; color: #9fd0ff; font-weight: 500; }
         .mc-row { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 4px 0; }
         .mc-row label { flex: 1; cursor: pointer; color: #d6e3f8; }
         .mc-row input[type=checkbox] { width: 16px; height: 16px; accent-color: #5aa9ff; cursor: pointer; }
         .mc-range { display: flex; align-items: center; gap: 8px; padding: 4px 0 6px; }
         .mc-range input { flex: 1; accent-color: #5aa9ff; }
         .mc-range span { width: 38px; text-align: right; color: #9fd0ff; font-weight: 700; }
+        .mc-row select { background: #1e304e; color: #d8e6fb; border: 1px solid #3d557d; border-radius: 6px; padding: 3px 6px; font-size: 12px; }
         .mc-actions { display: flex; gap: 6px; margin-top: 6px; }
         .mc-actions button { flex: 1; border: 1px solid #3d557d; background: rgba(30, 48, 78, .8); color: #cfe2ff; border-radius: 8px; padding: 6px 4px; cursor: pointer; font-size: 12px; }
         .mc-actions button:hover { background: rgba(44, 70, 112, .9); }
@@ -92,9 +99,11 @@
       <button id="mc-launcher" title="Midgard Cheats (Alt+M)">MS</button>
       <div id="mc-panel" hidden>
         <div class="mc-head"><span class="mc-title">Midgard Cheats</span><button id="mc-close" title="關閉">×</button></div>
+        <div class="mc-master"><label><input id="mc-enabled" type="checkbox"> 插件啟用</label><span id="mc-enabled-state">已啟用</span></div>
         <div id="mc-status">等待遊戲…</div>
         <div id="mc-toggles"></div>
         <div class="mc-range"><span>倍率</span><input id="mc-dmg" type="range" min="1" max="100" step="1"><span id="mc-dmg-val">10x</span></div>
+        <div class="mc-row"><label for="mc-job">轉職方向</label><select id="mc-job"><option value="none">不處理</option><option value="left">左（第一分支）</option><option value="right">右（第二分支）</option></select></div>
         <div class="mc-actions"><button id="mc-all-on">全部開啟</button><button id="mc-all-off">全部關閉</button></div>
         <div class="mc-actions"><button id="mc-hot">熱更新掛件</button><button id="mc-reload-panel">重載面板</button></div>
         <div class="mc-note">建議單人使用。連線／排行榜風險自負；本工具不繞過伺服器驗證。</div>
@@ -110,6 +119,11 @@
   const togglesEl = root.querySelector('#mc-toggles');
   const dmg = root.querySelector('#mc-dmg');
   const dmgVal = root.querySelector('#mc-dmg-val');
+  const job = root.querySelector('#mc-job');
+  const enabled = root.querySelector('#mc-enabled');
+  const enabledState = root.querySelector('#mc-enabled-state');
+  const allOn = root.querySelector('#mc-all-on');
+  const allOff = root.querySelector('#mc-all-off');
 
   const toggleEls = {};
   const renderToggles = () => {
@@ -121,6 +135,10 @@
         row.innerHTML = `<label for="${id}">${esc(f.label)}</label><input id="${id}" type="checkbox">`;
         const cb = row.querySelector('input');
         cb.addEventListener('change', () => {
+          if (state.enabled === false) {
+            cb.checked = !!state[f.key];
+            return;
+          }
           state[f.key] = cb.checked;
           saveSettings();
           post({ type: 'MC_SET', key: f.key, value: cb.checked });
@@ -139,7 +157,25 @@
   const renderDamage = () => {
     dmg.value = String(Math.round(state.damage_mult || 10));
     dmgVal.textContent = `${Math.round(state.damage_mult || 10)}x`;
-    dmg.disabled = !state.damage_boost;
+    dmg.disabled = state.enabled === false || !state.damage_boost;
+  };
+
+  const renderJob = () => {
+    job.value = state.job_choice || 'none';
+  };
+
+  const renderEnabled = () => {
+    const on = state.enabled !== false;
+    enabled.checked = on;
+    enabledState.textContent = on ? '已啟用' : '已停用';
+    for (const f of FEATURES) {
+      const cb = toggleEls[f.key];
+      if (cb) cb.disabled = !on;
+    }
+    dmg.disabled = !on || !state.damage_boost;
+    job.disabled = !on;
+    allOn.disabled = !on;
+    allOff.disabled = !on;
   };
 
   const setPanelOpen = (open) => {
@@ -150,21 +186,36 @@
 
   launcher.addEventListener('click', () => setPanelOpen(true));
   root.querySelector('#mc-close').addEventListener('click', () => setPanelOpen(false));
-  root.querySelector('#mc-all-on').addEventListener('click', () => {
+  allOn.addEventListener('click', () => {
+    if (state.enabled === false) return;
     for (const f of FEATURES) state[f.key] = true;
-    saveSettings(); renderToggles(); renderDamage();
+    saveSettings(); renderToggles(); renderDamage(); renderEnabled();
     post({ type: 'MC_APPLY_FEATURES', features: state });
   });
-  root.querySelector('#mc-all-off').addEventListener('click', () => {
+  allOff.addEventListener('click', () => {
+    if (state.enabled === false) return;
     for (const f of FEATURES) state[f.key] = false;
-    saveSettings(); renderToggles(); renderDamage();
+    saveSettings(); renderToggles(); renderDamage(); renderEnabled();
     post({ type: 'MC_APPLY_FEATURES', features: state });
+  });
+  enabled.addEventListener('change', () => {
+    state.enabled = enabled.checked;
+    saveSettings();
+    post({ type: 'MC_SET', key: 'enabled', value: state.enabled });
+    renderEnabled();
   });
   dmg.addEventListener('input', () => {
+    if (state.enabled === false) return;
     state.damage_mult = Number(dmg.value);
     dmgVal.textContent = `${Math.round(state.damage_mult)}x`;
     saveSettings();
     post({ type: 'MC_SETNUM', key: 'damage_mult', value: state.damage_mult });
+  });
+  job.addEventListener('change', () => {
+    if (state.enabled === false) return;
+    state.job_choice = job.value;
+    saveSettings();
+    post({ type: 'MC_SETSTR', key: 'job_choice', value: job.value });
   });
   root.querySelector('#mc-hot').addEventListener('click', async () => {
     try {
@@ -209,6 +260,8 @@
         }
         renderToggles();
         renderDamage();
+        renderJob();
+        renderEnabled();
       }
       if (status && status.in_run) {
         const bad = status.tampered ? '  <span class="mc-bad">TAMPERED</span>' : '';
@@ -231,6 +284,8 @@
     await loadSettings();
     renderToggles();
     renderDamage();
+    renderJob();
+    renderEnabled();
     try {
       const sources = await getSources();
       post({ type: 'MC_SRC', loader: sources.loader, module: sources.module, features: state });

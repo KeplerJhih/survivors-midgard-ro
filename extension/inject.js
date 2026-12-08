@@ -49,10 +49,17 @@
     }
   };
 
+  const applyStr = (key, value) => {
+    if (window.__midgardCheatCmd) {
+      window.__midgardCheatCmd('setstr:' + key + ':' + String(value));
+    }
+  };
+
   const applyFeatures = (f) => {
     if (!f) return;
     for (const [k, v] of Object.entries(f)) {
       if (k === 'damage_mult') applyNum(k, v);
+      else if (typeof v === 'string') applyStr(k, v);
       else applySet(k, v);
     }
   };
@@ -81,6 +88,8 @@
       applySet(d.key, d.value);
     } else if (d.type === 'MC_SETNUM') {
       applyNum(d.key, d.value);
+    } else if (d.type === 'MC_SETSTR') {
+      applyStr(d.key, d.value);
     } else if (d.type === 'MC_RELOAD_MODULE') {
       if (window.__midgardCheatReload && typeof d.source === 'string') {
         try { window.__midgardCheatReload(d.source); } catch (e) { console.error('[MC] hot reload failed', e); }
