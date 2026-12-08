@@ -2,6 +2,7 @@
 
 > 本檔案是專案地圖，供後續 Claude / 開發者快速理解結構。
 > 遊戲：`https://midgardsurvivors.com/play/`（Godot 4.7.2 Web export，測試版本 0.3.5）
+> Agent 工作規範：`AGENTS.md`；原理與修改指南：`docs/HOW_IT_WORKS.md`。
 
 ---
 

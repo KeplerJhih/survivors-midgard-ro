@@ -111,6 +111,7 @@ dist/midgard-cheats-<version>.zip
 | `extension/` | Chrome / Edge 擴充功能（要載入的目錄） |
 | `extension/game/midgard_loader.gd` | 穩定 loader，負責熱替換 module |
 | `extension/game/midgard_module.gd` | 所有功能邏輯，可熱更新 |
+| `AGENTS.md` | 給 AI 代理的工作規範 |
 | `docs/HOW_IT_WORKS.md` | 注入原理、功能對應、怎麼加／改功能 |
 | `docs/DEVELOPMENT.md` | 開發、除錯、遊戲屬性筆記 |
 | `tools/build_extension.py` | 打包擴充功能 |
