@@ -1,0 +1,125 @@
+# Midgard Survivors 本機掛件
+
+Chrome / Edge 的 Manifest V3 擴充功能，搭配 Godot 遊戲內注入的 GDScript 掛件。
+測試版本：遊戲 `0.3.5`、Godot `4.7.2`。
+
+> 建議單人使用。線上 co-op、排行榜、雲端存檔可能受影響，風險自負。
+> 本工具不繞過伺服器驗證、不偽造排行榜、不做反偵測。
+
+---
+
+## Chrome 要載入哪個目錄？
+
+載入這個資料夾：
+
+```text
+extension/
+```
+
+它必須**直接包含** `manifest.json`。請不要選專案根目錄，也不要直接選 `dist/*.zip`；如果用 zip，請先解壓，再選解壓後**內含 `manifest.json` 的那個資料夾**。
+
+```text
+survivors-midgard-v2/
+├─ extension/          ← Chrome「載入未封裝項目」選這個
+│  ├─ manifest.json
+│  ├─ content.js
+│  ├─ inject.js
+│  └─ game/
+│     ├─ midgard_loader.gd
+│     └─ midgard_module.gd
+├─ tools/
+├─ docs/
+└─ dist/               ← 打包好的 zip（解壓後載入裡面的 extension 內容）
+```
+
+---
+
+## 安裝
+
+1. Chrome 打開 `chrome://extensions`（Edge 是 `edge://extensions`）。
+2. 開啟右上角「開發人員模式」。
+3. 按「載入未封裝項目」。
+4. 選擇專案裡的 `extension/` 資料夾。
+5. 開遊戲：
+
+```text
+https://midgardsurvivors.com/play/?any
+```
+
+也可以用擴充功能彈窗的「開啟遊戲（/?any）」按鈕。
+
+6. 遊戲右上角會出現 `MS` 按鈕；點它或按 `Alt+M` 開面板。
+
+macOS / Windows 的 Chrome、Edge 都用同一份 `extension/`。
+
+---
+
+## 功能
+
+| 開關 | 作用 |
+|---|---|
+| 全圖打怪 | 把 `area_mult` / `area_over` 拉高，技能打全圖 |
+| 全圖吸物 | 掉落物吸到腳下 |
+| 自動撿物到腳下 | 直接移動 pickup 節點到玩家位置 |
+| 無敵 | 拉高 dodge、護盾、復活數；不改 HP，避免 `tampered` |
+| 技能無冷卻 | `cd_mult=0`，技能冷卻歸零 |
+| 自動按繼續 | 升級自動選第一張；結算按繼續 |
+| 自動輪迴 | 破關後優先按 Rebirth／輪迴，其次按繼續／下一 |
+| 自動進傳送點／選項 | Boss 傳送點、`portal` 節點、進入／確認選項自動處理 |
+| 自動接 NPC 任務 | 偵測「我來幫忙！／先不要」等任務對話並自動接受 |
+| 傷害倍率 | 開關 + 1–100 倍滑桿，寫入 `dmg_mult` / `dmg_sum` |
+| 自動戰鬥（實驗） | 設定遊戲內建 `Main.autopilot` |
+
+面板預設開啟：全圖打怪、全圖吸物、自動撿物、無敵、技能無冷卻、自動按繼續、自動接 NPC 任務。
+預設關閉：自動輪迴、自動進傳送點／選項、傷害倍率、自動戰鬥，可自行開關。
+
+---
+
+## 熱更新（不重開遊戲）
+
+- 功能邏輯：`extension/game/midgard_module.gd`
+  - 改完後到 `chrome://extensions` 按擴充功能的「重新載入」（**遊戲頁不用重開**）。
+  - 回遊戲面板按「熱更新掛件」。
+- 面板 UI：`extension/content.js` / `inject.js`
+  - 改完後重新載入擴充功能，按彈窗「重載頁內面板」或面板「重載面板」。
+- `midgard_loader.gd` 是穩定 loader；改它需要重開遊戲頁。
+
+---
+
+## 打包
+
+```bash
+python3 tools/build_extension.py
+```
+
+輸出：
+
+```text
+dist/midgard-cheats-<version>.zip
+```
+
+解壓後選擇內含 `manifest.json` 的資料夾載入即可。
+
+---
+
+## 目錄說明
+
+| 路徑 | 用途 |
+|---|---|
+| `extension/` | Chrome / Edge 擴充功能（要載入的目錄） |
+| `extension/game/midgard_loader.gd` | 穩定 loader，負責熱替換 module |
+| `extension/game/midgard_module.gd` | 所有功能邏輯，可熱更新 |
+| `docs/DEVELOPMENT.md` | 開發、除錯、遊戲屬性筆記 |
+| `tools/build_extension.py` | 打包擴充功能 |
+| `tools/pck.py` | 調查用的 PCK 解析器 |
+| `recon/` | 調查用遊戲檔案（gitignore，不會進版控） |
+| `dist/` | 打包輸出（gitignore） |
+
+---
+
+## 注意
+
+- 遊戲有 `tampered` 標記；本掛件用遊戲自己的屬性（dodge、cd_mult、magnet、area_mult），正常情況不應觸發。
+- 遊戲更新後若功能失效，先看 DevTools Console 的 `[MC]` 訊息，或用：
+  `window.__midgardCheatCmd('diag')`
+- 連線／排行榜使用風險自負；不要用來影響其他玩家。

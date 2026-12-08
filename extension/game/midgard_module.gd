@@ -358,6 +358,13 @@ func cmd(args: Array) -> void:
 		for b in get_tree().root.find_children("*", "BaseButton", true, false):
 			if b is BaseButton and b.is_visible_in_tree():
 				print("[MC] button ", b.get_path(), " text=", b.get("text"))
+	elif cmd == "buttonsjson":
+		var arr := []
+		for b in get_tree().root.find_children("*", "BaseButton", true, false):
+			if b is BaseButton and b.is_visible_in_tree():
+				arr.append({"path": str(b.get_path()), "text": str(b.get("text"))})
+		if OS.has_feature("web"):
+			JavaScriptBridge.eval("window.__mcButtons = %s;" % JSON.stringify(arr))
 	elif cmd == "diag":
 		_diag()
 	elif cmd.begins_with("methods:"):
