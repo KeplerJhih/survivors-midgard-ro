@@ -24,6 +24,7 @@ var local_features := {
 	"damage_boost": false,
 	"damage_mult": 10.0,
 	"job_choice": "none",
+	"chest_choice": "none",
 }
 var next_interact_at := 0.0
 var next_next_portal_at := 0.0
@@ -31,6 +32,7 @@ var next_loop_at := 0.0
 var next_portal_scan_at := 0.0
 var next_checks_at := 0.0
 var next_job_ui_at := 0.0
+var next_chest_at := 0.0
 var portal_context_until := 0.0
 var was_enabled := true
 var pending_uncheck := false
@@ -119,6 +121,7 @@ func _process(_dt: float) -> void:
 			p.set("job_path", jp)
 			print("[MC] job_path=", jp)
 		_auto_job_ui(jc)
+	_auto_chest(f)
 	if f.get("invincible", false):
 		p.set("dodge", 1.0)
 		p.set("perfect_dodge", 1.0)
@@ -240,6 +243,32 @@ func _auto_job_ui(jc: String) -> bool:
 	print("[MC] job card pressed: ", jc)
 	return true
 
+func _auto_chest(f: Dictionary) -> void:
+	var choice := str(f.get("chest_choice", "none"))
+	if choice != "left" and choice != "right" and choice != "random":
+		return
+	var now := Time.get_ticks_msec()
+	if now < next_chest_at:
+		return
+	var buttons := []
+	for b in get_tree().root.find_children("*", "BaseButton", true, false):
+		if b is BaseButton and b.is_visible_in_tree():
+			var t := str(b.get("text"))
+			if t.contains("選擇這條路") or t.contains("Elegir este camino") or t.contains("Choose this path"):
+				buttons.append(b)
+	if buttons.size() < 2:
+		return
+	buttons.sort_custom(func(a, b): return a.global_position.x < b.global_position.x)
+	var idx := 0
+	if choice == "right":
+		idx = 1
+	elif choice == "random":
+		idx = randi() % 2
+	next_chest_at = now + 1200
+	var target = buttons[idx]
+	target.emit_signal("pressed")
+	print("[MC] chest choice ", choice, " -> ", idx)
+
 func _set_check(substr: String, value: bool) -> bool:
 	for b in get_tree().root.find_children("*", "CheckBox", true, false):
 		if b is CheckBox and b.is_visible_in_tree() and str(b.get("text")).contains(substr):
@@ -292,7 +321,7 @@ func _auto_interact(m: Node, p: Node, f: Dictionary) -> void:
 		if bool(mvp.get("portal_sealed")) and mvp.has_method("unseal_portal"):
 			mvp.call("unseal_portal")
 			context = true
-		var pp = mvp.get("portal_pos")
+		var pp = _next_portal_target(m)
 		if pp is Vector3 and _finite_vec(pp):
 			context = true
 			if p is Node3D:
@@ -321,18 +350,60 @@ func _auto_interact(m: Node, p: Node, f: Dictionary) -> void:
 	if now < portal_context_until:
 		_press_buttons(["continuar", "continue", "siguiente", "seguir", "確認", "確定", "aceptar", "sí", "是", "好", "ok", "下一", "繼續"])
 
+func _next_portal_target(m: Node) -> Variant:
+	for n in get_tree().root.find_children("*", "Label3D", true, false):
+		if not n.is_visible_in_tree():
+			continue
+		var t := str(n.get("text"))
+		var low := t.to_lower()
+		if low.findn("nifl") < 0 and t.findn("尼芙") < 0:
+			continue
+		var target: Node3D = null
+		var par = n.get_parent()
+		if par is Node3D:
+			target = par
+		elif n is Node3D:
+			target = n
+		if target == null:
+			continue
+		var pos: Vector3 = target.global_position
+		if _finite_vec(pos):
+			return pos
+	for n in get_tree().root.find_children("*", "Label3D", true, false):
+		if not n.is_visible_in_tree():
+			continue
+		var t2 := str(n.get("text"))
+		if t2.findn("MVP") < 0 and t2.to_lower().findn("mvp") < 0:
+			continue
+		var target2: Node3D = null
+		var par2 = n.get_parent()
+		if par2 is Node3D:
+			target2 = par2
+		elif n is Node3D:
+			target2 = n
+		if target2 == null:
+			continue
+		var pos2: Vector3 = target2.global_position
+		if _finite_vec(pos2):
+			return pos2
+	var mvp := get_tree().root.get_node_or_null("Main/MvpRaid")
+	if mvp != null:
+		var bp = mvp.get("portal_pos")
+		if bp is Vector3 and _finite_vec(bp):
+			return bp
+	return null
+
 func _auto_next_portal(m: Node, p: Node) -> void:
 	var now := Time.get_ticks_msec()
 	if now < next_next_portal_at:
 		return
 	next_next_portal_at = now + 400
 	var mvp := get_tree().root.get_node_or_null("Main/MvpRaid")
-	if mvp == null:
-		return
-	var state := str(mvp.get("state"))
-	if state == "idle" or state.is_empty():
-		return
-	var pp = mvp.get("portal_pos")
+	if mvp != null:
+		var state := str(mvp.get("state"))
+		if state == "idle" or state.is_empty():
+			return
+	var pp = _next_portal_target(m)
 	if not (pp is Vector3 and _finite_vec(pp)):
 		return
 	if p is Node3D and p.global_position.distance_to(pp) > 1.0:
@@ -453,6 +524,24 @@ func _find(substr: String) -> void:
 		if s is Script and s.resource_path.findn(substr) >= 0:
 			print("[MC] found ", n.get_path(), " script=", s.resource_path)
 
+func _findjson(substr: String) -> void:
+	var arr := []
+	for n in get_tree().root.find_children("*", "", true, false):
+		var s = n.get_script()
+		var script_hit: bool = s is Script and s.resource_path.findn(substr) >= 0
+		var name_hit: bool = str(n.name).to_lower().findn(substr.to_lower()) >= 0
+		if script_hit or name_hit:
+			var item := {"path": str(n.get_path()), "name": str(n.name), "script": (s.resource_path if s is Script else "")}
+			if n is Node3D:
+				item["pos"] = str(n.global_position)
+			for p in n.get_property_list():
+				var pn := str(p.name)
+				if pn == "portals" or pn.findn("portal") >= 0:
+					item[pn] = str(n.get(pn))
+			arr.append(item)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__mcFind = %s;" % JSON.stringify(arr))
+
 func cmd(args: Array) -> void:
 	var cmd := str(args[0]) if args.size() > 0 else ""
 	if cmd.begins_with("set:"):
@@ -511,6 +600,8 @@ func cmd(args: Array) -> void:
 		_diag()
 	elif cmd == "diagjson":
 		_diagjson()
+	elif cmd == "labelsjson":
+		_labelsjson()
 	elif cmd.begins_with("methods:"):
 		_dump_methods(get_tree().root.get_node_or_null(cmd.substr(8)))
 	elif cmd.begins_with("methodsall:"):
@@ -529,6 +620,8 @@ func cmd(args: Array) -> void:
 		_call(cmd)
 	elif cmd.begins_with("find:"):
 		_find(cmd.substr(5))
+	elif cmd.begins_with("findjson:"):
+		_findjson(cmd.substr(9))
 
 func _diag() -> void:
 	var m := _main()
@@ -540,6 +633,32 @@ func _diag() -> void:
 		var es = m.get("enemies")
 		var ps = m.get("pickups")
 		print("[MC] enemies=", es.size() if es is Array else -1, " pickups=", ps.size() if ps is Array else -1, " kills=", m.get("kills"), " time=", m.get("time"))
+
+func _labelsjson() -> void:
+	var arr := []
+	for n in get_tree().root.find_children("*", "", true, false):
+		var txt := ""
+		if n is Label3D:
+			txt = str(n.text)
+		elif n is Label or n is RichTextLabel:
+			txt = str(n.text)
+		else:
+			continue
+		if txt.is_empty() or not n.is_visible_in_tree():
+			continue
+		var low := txt.to_lower()
+		if low.findn("nifl") < 0 and txt.findn("尼芙") < 0 and txt.findn("返回地圖") < 0 and low.findn("volver") < 0 and low.findn("hel") < 0:
+			continue
+		var item := {"path": str(n.get_path()), "text": txt, "class": n.get_class()}
+		if n is Node3D:
+			item["pos"] = str(n.global_position)
+		var par = n.get_parent()
+		if par is Node3D:
+			item["parent_path"] = str(par.get_path())
+			item["parent_pos"] = str(par.global_position)
+		arr.append(item)
+	if OS.has_feature("web"):
+		JavaScriptBridge.eval("window.__mcLabels = %s;" % JSON.stringify(arr))
 
 func _diagjson() -> void:
 	var d := {}
@@ -556,6 +675,11 @@ func _diagjson() -> void:
 		d["reborn"] = p.get("reborn")
 		d["enabled"] = _features().get("enabled", true)
 		d["job_choice"] = _features().get("job_choice", "none")
+		d["f_auto_next"] = _features().get("auto_next_portal", false)
+		d["f_auto_interact"] = _features().get("auto_interact", false)
+		d["f_auto_continue"] = _features().get("auto_continue", false)
+		d["f_auto_checks"] = _features().get("auto_checks", false)
+		d["player_pos"] = str(p.global_position)
 		d["dmg_mult"] = p.get("dmg_mult")
 		d["cd_mult"] = p.get("cd_mult")
 		d["magnet"] = p.get("magnet")
@@ -577,6 +701,11 @@ func _diagjson() -> void:
 		d["autopilot"] = m.get("autopilot")
 		d["stage_id"] = m.get("stage_id")
 		d["endless"] = m.get("endless")
+		d["hel_tower"] = str(m.get("hel_tower"))
+		d["tower"] = str(m.get("tower"))
+		d["tower_run"] = str(m.get("tower_run"))
+		d["tower_events"] = str(m.get("tower_events"))
+		d["next_portal"] = str(_next_portal_target(m))
 		var mvp = get_tree().root.get_node_or_null("Main/MvpRaid")
 		if mvp != null:
 			d["mvp_state"] = str(mvp.get("state"))

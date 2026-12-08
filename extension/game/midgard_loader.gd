@@ -20,6 +20,7 @@ var features := {
 	"damage_boost": false,
 	"damage_mult": 10.0,
 	"job_choice": "none",
+	"chest_choice": "none",
 }
 
 var module: Node

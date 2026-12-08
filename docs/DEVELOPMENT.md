@@ -56,6 +56,8 @@
 用不同檔名（`<n>`）避免 GDScript 的 script cache 問題。
 `inject.js` 與 `midgard_loader.gd` 不在這個流程內；改到它們時由使用者自行重開遊戲頁。
 
+新的 feature key 要同時加在 `midgard_loader.gd` 的 features。舊頁面的 loader 可能沒有新 key，面板在熱更新／重注入後會再送 `MC_APPLY_FEATURES`，把新 key 補回 module；否則會出現「面板有勾、module 沒生效」。
+
 ## 已驗證的遊戲屬性
 
 玩家節點（`Main.heroes[0]`，實際路徑類似
@@ -109,6 +111,7 @@
 | 自動接 NPC 任務 | 掃可見按鈕，偵測「我來幫忙！／先不要／Te ayudo／Ahora no」等任務選項；`auto_quest` 開啟時按接受，關閉時不動作 |
 | 自動勾選：隨機選擇 | 掃可見 `CheckBox`，只勾「隨機選擇」並送 `toggled`；累積強化／累積寶箱不碰 |
 | 轉職方向 | `job_choice` = none／left／right；left 寫入 `job_path=0`，right 寫入 `job_path=1`。搭配遊戲內「自動轉職（Cambiar de oficio solo）」在所選分頁轉職 |
+| 腐化寶箱選擇 | `chest_choice` = none／left／right／random；掃兩個「選擇這條路」按鈕，依 x 排序，按左／右／隨機；「赫爾（尼芙菲姆）」在左、「英靈殿」在右 |
 | 傷害倍率 | `dmg_mult` / `dmg_sum` = 面板數值（1–100） |
 | 自動戰鬥 | `Main.autopilot = true`（實驗） |
 
@@ -130,6 +133,7 @@ SceneTree，掛件仍要能跑，且要在遊戲結算屬性之後覆寫。
 - [x] 自動接 NPC 任務：實機「主廚的推車」對話自動按「我來幫忙！」，任務開始、遊戲繼續。
 - [x] 插件總開關：關閉後 `enabled=false`、area/cd/magnet/dodge 還原，且 `autopilot=false`、隨機選擇取消；再開啟恢復套用。
 - [x] 轉職方向：Base Lv 20 轉職畫面自動按右邊卡片，`job2=Crusader`、`job_path=1`；面板下拉只接受 `none/left/right`，不再變空白。
+- [ ] 腐化寶箱：選左／右／隨機會按對應的「選擇這條路」；左為赫爾（尼芙菲姆）、右為英靈殿。
 - [x] 自動勾選：只勾「隨機選擇」；累積強化／累積寶箱維持 false。
 - [ ] 自動輪迴：死亡結算的「再玩一次」已加入白名單；「不存放就離開？」不自動按（避免丟失戰利品），需決定是否加自動放棄開關。
 - [ ] 自動進傳送點／選項：需實際 MVP／Boss 傳送點確認 `portal_pos`、`portal_sealed` 與按鈕文字；本次在 MVP 戰死亡，兩個傳送點未開啟。

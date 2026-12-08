@@ -31,6 +31,7 @@
   const DEFAULTS = Object.fromEntries(FEATURES.map((f) => [f.key, f.def]));
   DEFAULTS.damage_mult = 10;
   DEFAULTS.job_choice = 'none';
+  DEFAULTS.chest_choice = 'none';
   DEFAULTS.enabled = true;
 
   let state = { ...DEFAULTS };
@@ -60,6 +61,15 @@
     try {
       chrome.runtime.sendMessage(
         { type: 'MC_MAIN_CMD', cmd: 'setstr:job_choice:' + (state.job_choice || 'none') },
+        () => { if (chrome.runtime.lastError) {} }
+      );
+    } catch (e) {}
+  };
+
+  const sendChestChoice = () => {
+    try {
+      chrome.runtime.sendMessage(
+        { type: 'MC_MAIN_CMD', cmd: 'setstr:chest_choice:' + (state.chest_choice || 'none') },
         () => { if (chrome.runtime.lastError) {} }
       );
     } catch (e) {}
@@ -115,6 +125,7 @@
         <div id="mc-toggles"></div>
         <div class="mc-range"><span>倍率</span><input id="mc-dmg" type="range" min="1" max="100" step="1"><span id="mc-dmg-val">10x</span></div>
         <div class="mc-row"><label for="mc-job">轉職方向</label><select id="mc-job"><option value="none">不處理</option><option value="left">左（第一分支）</option><option value="right">右（第二分支）</option></select></div>
+        <div class="mc-row"><label for="mc-chest">腐化寶箱</label><select id="mc-chest"><option value="none">不處理</option><option value="left">左：赫爾（尼芙菲姆）</option><option value="right">右：英靈殿</option><option value="random">隨機</option></select></div>
         <div class="mc-actions"><button id="mc-all-on">全部開啟</button><button id="mc-all-off">全部關閉</button></div>
         <div class="mc-actions"><button id="mc-hot">熱更新（面板＋功能）</button></div>
         <div class="mc-note">建議單人使用。連線／排行榜風險自負；本工具不繞過伺服器驗證。</div>
@@ -131,6 +142,7 @@
   const dmg = root.querySelector('#mc-dmg');
   const dmgVal = root.querySelector('#mc-dmg-val');
   const job = root.querySelector('#mc-job');
+  const chest = root.querySelector('#mc-chest');
   const enabled = root.querySelector('#mc-enabled');
   const enabledState = root.querySelector('#mc-enabled-state');
   const allOn = root.querySelector('#mc-all-on');
@@ -177,6 +189,12 @@
     job.value = state.job_choice;
   };
 
+  const renderChest = () => {
+    const valid = ['none', 'left', 'right', 'random'];
+    if (!valid.includes(state.chest_choice)) state.chest_choice = 'none';
+    chest.value = state.chest_choice;
+  };
+
   const renderEnabled = () => {
     const on = state.enabled !== false;
     enabled.checked = on;
@@ -187,6 +205,7 @@
     }
     dmg.disabled = !on || !state.damage_boost;
     job.disabled = !on;
+    chest.disabled = !on;
     allOn.disabled = !on;
     allOff.disabled = !on;
   };
@@ -235,11 +254,21 @@
     // bridge through the background so the panel still works until reload.
     sendJobChoice();
   });
+  chest.addEventListener('change', () => {
+    if (state.enabled === false) return;
+    state.chest_choice = chest.value;
+    saveSettings();
+    post({ type: 'MC_SETSTR', key: 'chest_choice', value: chest.value });
+    sendChestChoice();
+  });
   root.querySelector('#mc-hot').addEventListener('click', async () => {
     try {
       const module = await fetch(chrome.runtime.getURL('game/midgard_module.gd'), { cache: 'no-store' }).then((r) => r.text());
       post({ type: 'MC_RELOAD_MODULE', source: module });
+      post({ type: 'MC_APPLY_FEATURES', features: state });
+      setTimeout(() => post({ type: 'MC_APPLY_FEATURES', features: state }), 600);
       setTimeout(sendJobChoice, 600);
+      setTimeout(sendChestChoice, 600);
       statusEl.textContent = '已更新 module；重新載入面板…';
       setTimeout(() => {
         try {
@@ -274,14 +303,15 @@
         // job_choice: older bridges may send it as a boolean.
         for (const k of Object.keys(st.features)) {
           if (!(k in state)) continue;
-          // The dropdown owns job_choice; loader echoes can be stale or boolean
-          // on an older bridge and would blank the select.
-          if (k === 'job_choice') continue;
+          // The dropdowns own job_choice/chest_choice; loader echoes can be
+          // stale or boolean on an older bridge and would blank the selects.
+          if (k === 'job_choice' || k === 'chest_choice') continue;
           state[k] = st.features[k];
         }
         renderToggles();
         renderDamage();
         renderJob();
+        renderChest();
         renderEnabled();
       }
       if (status && status.in_run) {
@@ -306,11 +336,14 @@
     renderToggles();
     renderDamage();
     renderJob();
+    renderChest();
     renderEnabled();
     try {
       const sources = await getSources();
       post({ type: 'MC_SRC', loader: sources.loader, module: sources.module, features: state });
+      post({ type: 'MC_APPLY_FEATURES', features: state });
       sendJobChoice();
+      sendChestChoice();
     } catch (e) {
       statusEl.textContent = '無法讀取掛件原始碼：' + e;
     }
