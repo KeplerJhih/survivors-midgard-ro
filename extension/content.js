@@ -20,6 +20,8 @@
     { key: 'invincible', label: '無敵', def: true },
     { key: 'no_cooldown', label: '技能無冷卻', def: true },
     { key: 'auto_continue', label: '自動按繼續', def: true },
+    { key: 'auto_loop', label: '自動輪迴（破關自動繼續）', def: false },
+    { key: 'auto_interact', label: '自動進傳送點／選項', def: false },
     { key: 'damage_boost', label: '傷害倍率', def: false },
     { key: 'autopilot', label: '自動戰鬥（實驗）', def: false },
   ];

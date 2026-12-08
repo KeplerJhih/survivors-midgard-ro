@@ -76,6 +76,14 @@
 - `kills`、`time`、`running`、`autopilot`
 - `meter_stats`（傷害統計）
 
+`Main/MvpRaid`（`mvp_raid.gd`）：
+
+- `state`（`idle`／進行中）、`mvp`、`portal_pos`、`portal_sealed`、`center`、`radius`
+- 方法：`open_portal(args=1)`、`unseal_portal()`、`to_center()`、`active()`、
+  `in_arena()`、`hud_state()`、`on_boss_killed(args=1)`、`offer_exits()`。
+- 傳送點未開時 `portal_pos = (inf, inf, inf)`；開門後應為有限座標。
+- 自動進傳送點的邏輯在 `midgard_module.gd` 的 `_auto_interact()`。
+
 ## 功能對應
 
 | 功能 | 實作 |
@@ -86,6 +94,8 @@
 | 無敵 | `dodge` / `perfect_dodge` = 1、`shield` 99999、`aegis_charges`/`revives` 99 |
 | 技能無冷卻 | `cd_mult` = 0，技能字典 `cd` = 0 |
 | 自動按繼續 | `pending_levels>0` + `offer` 非空時送 `KEY_1`；結算畫面按含「繼續」的按鈕 |
+| 自動輪迴 | `running=false` 且 `time>0` 時，優先按 Rebirth／輪迴，其次按繼續／下一 |
+| 自動進傳送點／選項 | `Main/MvpRaid` 的 `portal_sealed`／`portal_pos`／`state`；必要時 `unseal_portal()`、`to_center()`、把玩家移到 `portal_pos`；再按「進入／Entrar／確認」白名單按鈕 |
 | 傷害倍率 | `dmg_mult` / `dmg_sum` = 面板數值（1–100） |
 | 自動戰鬥 | `Main.autopilot = true`（實驗） |
 
@@ -103,7 +113,9 @@ SceneTree，掛件仍要能跑，且要在遊戲結算屬性之後覆寫。
 - [x] 技能無冷卻：`cd_mult=0`、傷害次數明顯增加。
 - [x] 自動按繼續：`pending_levels` 自動歸零。
 - [x] 熱更新：loader 換 module，未重新載入 Godot。
-- [ ] 傷害倍率：需在正式擴充功能載入後做一次實機確認（看 `meter_stats.best` 或傷害數字）。
+- [x] 傷害倍率：`dmg_mult` 可穩定寫入 10.0；`tampered=false`（實際傷害數字待實機比對）。
+- [ ] 自動輪迴：需實際破關／結算畫面確認按鈕文字與流程。
+- [ ] 自動進傳送點／選項：需實際 MVP／Boss 傳送點確認 `portal_pos`、`portal_sealed` 與按鈕文字。
 - [ ] 自動戰鬥：`Main.autopilot=true` 的行為需實機確認。
 - [ ] 面板 + popup 在 Chrome / Edge 載入測試。
 

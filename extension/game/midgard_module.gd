@@ -4,7 +4,7 @@ extends Node
 # this node when the extension sends new source code.
 
 var loader: Node
-var features_ref: Dictionary
+var features_ref = null
 var next_level_at := 0.0
 var next_continue_at := 0.0
 var local_features := {
@@ -14,10 +14,16 @@ var local_features := {
 	"invincible": false,
 	"no_cooldown": false,
 	"auto_continue": false,
+	"auto_loop": false,
+	"auto_interact": false,
 	"autopilot": false,
 	"damage_boost": false,
 	"damage_mult": 10.0,
 }
+var next_interact_at := 0.0
+var next_loop_at := 0.0
+var next_portal_scan_at := 0.0
+var portal_context_until := 0.0
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
@@ -25,7 +31,7 @@ func _ready() -> void:
 	print("[MC] module ready")
 
 func _features() -> Dictionary:
-	return features_ref if features_ref != null else local_features
+	return features_ref if features_ref is Dictionary else local_features
 
 func _main() -> Node:
 	return get_tree().root.get_node_or_null("Main")
@@ -95,6 +101,10 @@ func _process(_dt: float) -> void:
 		p.set("area_over", 9999.0)
 	if f.get("auto_continue", false):
 		_auto_continue(m, p)
+	if f.get("auto_interact", false):
+		_auto_interact(m, p)
+	if f.get("auto_loop", false):
+		_auto_loop(m)
 
 func _auto_continue(m: Node, p: Node) -> void:
 	var pending := int(p.get("pending_levels"))
@@ -104,19 +114,185 @@ func _auto_continue(m: Node, p: Node) -> void:
 		next_level_at = now + 350
 		_send_key(KEY_1)
 		return
-	if float(m.get("time")) > 0.0 and not bool(m.get("running")) and now > next_continue_at:
+	if not _features().get("auto_loop", false) and float(m.get("time")) > 0.0 and not bool(m.get("running")) and now > next_continue_at:
 		if _press_continue_button():
 			next_continue_at = now + 700
 
-func _press_continue_button() -> bool:
+func _press_buttons(keywords: Array) -> bool:
 	for b in get_tree().root.find_children("*", "BaseButton", true, false):
 		if b is BaseButton and b.is_visible_in_tree():
 			var txt := str(b.get("text")).to_lower()
-			if txt.contains("continuar") or txt.contains("continue") or txt.contains("繼續") or txt.contains("seguir") or txt.contains("siguiente"):
-				b.emit_signal("pressed")
-				print("[MC] pressed continue: ", txt)
-				return true
+			if txt.is_empty():
+				continue
+			for k in keywords:
+				if txt.contains(str(k).to_lower()):
+					b.emit_signal("pressed")
+					print("[MC] pressed: ", txt)
+					return true
 	return false
+
+func _press_continue_button() -> bool:
+	return _press_buttons(["continuar", "continue", "繼續", "seguir", "siguiente"])
+
+func _finite_vec(v: Vector3) -> bool:
+	return absf(v.x) < 1e12 and absf(v.y) < 1e12 and absf(v.z) < 1e12
+
+func _auto_interact(m: Node, p: Node) -> void:
+	var now := Time.get_ticks_msec()
+	if now < next_interact_at:
+		return
+	next_interact_at = now + 500
+	var context := false
+	var mvp := get_tree().root.get_node_or_null("Main/MvpRaid")
+	if mvp != null:
+		var state := str(mvp.get("state"))
+		var mvp_id := str(mvp.get("mvp"))
+		if state != "idle" and not state.is_empty():
+			context = true
+		if not mvp_id.is_empty():
+			context = true
+		if bool(mvp.get("portal_sealed")) and mvp.has_method("unseal_portal"):
+			mvp.call("unseal_portal")
+			context = true
+		var pp = mvp.get("portal_pos")
+		if pp is Vector3 and _finite_vec(pp):
+			context = true
+			if p is Node3D:
+				p.global_position = pp
+				print("[MC] portal jump")
+		elif context and mvp.has_method("to_center"):
+			mvp.call("to_center")
+			print("[MC] portal center")
+	if not context and now > next_portal_scan_at:
+		next_portal_scan_at = now + 2000
+		for n in get_tree().root.find_children("*", "", true, false):
+			if not (n is Node3D) or not n.is_visible_in_tree():
+				continue
+			var s = n.get_script()
+			if s is Script and s.resource_path.findn("portal") >= 0:
+				var pos: Vector3 = n.global_position
+				if _finite_vec(pos) and p is Node3D:
+					p.global_position = pos
+					print("[MC] portal node jump ", n.get_path())
+					context = true
+					break
+	if context:
+		portal_context_until = now + 10000
+	if _press_buttons(["entrar", "entra", "enter", "進入", "进入", "join", "unirse", "傳送", "传"]):
+		return
+	if now < portal_context_until:
+		_press_buttons(["continuar", "continue", "siguiente", "seguir", "確認", "確定", "aceptar", "sí", "是", "好", "ok", "下一", "繼續"])
+
+func _auto_loop(m: Node) -> void:
+	var now := Time.get_ticks_msec()
+	if now < next_loop_at:
+		return
+	if float(m.get("time")) <= 0.0 or bool(m.get("running")):
+		return
+	next_loop_at = now + 1200
+	if _press_buttons(["rebirth", "renacer", "輪迴", "轉生"]):
+		return
+	if _press_buttons(["seguro", "confirmar", "sí", "是"]):
+		return
+	_press_buttons(["continuar", "continue", "siguiente", "seguir", "下一", "繼續", "retry", "再來", "volver a jugar"])
+
+func _dump_methods(n: Node) -> void:
+	if n == null:
+		print("[MC] no node")
+		return
+	var s = n.get_script()
+	print("[MC] methods ", n.get_path(), " script=", (s.resource_path if s is Script else ""))
+	if s is Script:
+		for m in s.get_script_method_list():
+			var nm := str(m.name)
+			if nm.begins_with("@") or nm.begins_with("_"):
+				continue
+			print("[MC]   ", nm, " args=", m.args.size())
+
+func _dump_methods_all(n: Node) -> void:
+	if n == null:
+		print("[MC] no node")
+		return
+	var s = n.get_script()
+	print("[MC] methodsall ", n.get_path(), " script=", (s.resource_path if s is Script else ""))
+	if s is Script:
+		for m in s.get_script_method_list():
+			print("[MC]   ", m.name, " args=", m.args.size())
+
+func _getprop(cmd: String) -> void:
+	var parts := cmd.split(":")
+	if parts.size() < 3:
+		return
+	var n := get_tree().root.get_node_or_null(parts[1])
+	if n == null:
+		print("[MC] no node ", parts[1])
+		return
+	var v = n.get(parts[2])
+	if v is Node:
+		print("[MC] ", parts[1], ".", parts[2], "=", v.get_path(), " class=", v.get_class())
+	else:
+		print("[MC] ", parts[1], ".", parts[2], "=", v)
+
+func _parse(s: String) -> Variant:
+	if s == "true":
+		return true
+	if s == "false":
+		return false
+	if s.is_valid_int():
+		return s.to_int()
+	if s.is_valid_float():
+		return s.to_float()
+	return s
+
+func _setprop(cmd: String) -> void:
+	var parts := cmd.split(":")
+	if parts.size() < 4:
+		print("[MC] setprop needs path:prop:value")
+		return
+	var n := get_tree().root.get_node_or_null(parts[1])
+	if n == null:
+		print("[MC] no node ", parts[1])
+		return
+	n.set(parts[2], _parse(parts[3]))
+	print("[MC] set ", parts[1], ".", parts[2], "=", n.get(parts[2]))
+
+func _call(cmd: String) -> void:
+	var parts := cmd.split(":")
+	if parts.size() < 3:
+		return
+	var n := get_tree().root.get_node_or_null(parts[1])
+	if n == null:
+		print("[MC] no node ", parts[1])
+		return
+	var meth := parts[2]
+	if not n.has_method(meth):
+		print("[MC] no method ", meth)
+		return
+	if parts.size() >= 4:
+		n.call(meth, _parse(parts[3]))
+	else:
+		n.call(meth)
+	print("[MC] called ", parts[1], ".", meth)
+
+func _dump_props(n: Node) -> void:
+	if n == null:
+		print("[MC] no node")
+		return
+	print("[MC] props ", n.get_path(), " script=", (n.get_script().resource_path if n.get_script() is Script else ""))
+	for p in n.get_property_list():
+		var pn := str(p.name)
+		if pn.begins_with("_") or pn.begins_with("process_") or pn in ["script", "name", "owner", "multiplayer", "process_mode", "process_priority", "process_physics_priority", "process_thread_group", "physics_interpolation_mode", "auto_translate_mode", "editor_description", "unique_name_in_owner", "scene_file_path", "scene_unique_id"]:
+			continue
+		var v = n.get(pn)
+		if typeof(v) in [TYPE_OBJECT, TYPE_CALLABLE, TYPE_SIGNAL, TYPE_RID]:
+			continue
+		print("[MC]   ", pn, " = ", v)
+
+func _find(substr: String) -> void:
+	for n in get_tree().root.find_children("*", "", true, false):
+		var s = n.get_script()
+		if s is Script and s.resource_path.findn(substr) >= 0:
+			print("[MC] found ", n.get_path(), " script=", s.resource_path)
 
 func cmd(args: Array) -> void:
 	var cmd := str(args[0]) if args.size() > 0 else ""
@@ -155,6 +331,20 @@ func cmd(args: Array) -> void:
 				print("[MC] button ", b.get_path(), " text=", b.get("text"))
 	elif cmd == "diag":
 		_diag()
+	elif cmd.begins_with("methods:"):
+		_dump_methods(get_tree().root.get_node_or_null(cmd.substr(8)))
+	elif cmd.begins_with("methodsall:"):
+		_dump_methods_all(get_tree().root.get_node_or_null(cmd.substr(11)))
+	elif cmd.begins_with("props:"):
+		_dump_props(get_tree().root.get_node_or_null(cmd.substr(6)))
+	elif cmd.begins_with("getprop:"):
+		_getprop(cmd)
+	elif cmd.begins_with("setprop:"):
+		_setprop(cmd)
+	elif cmd.begins_with("call:"):
+		_call(cmd)
+	elif cmd.begins_with("find:"):
+		_find(cmd.substr(5))
 
 func _diag() -> void:
 	var m := _main()

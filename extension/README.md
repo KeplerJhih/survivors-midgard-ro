@@ -27,6 +27,8 @@ macOS / Windows 的 Chrome、Edge 都可以用同一份資料夾。
 | 無敵 | `dodge` / `perfect_dodge` = 1、護盾與復活數拉高；不改 HP，避免 `tampered` |
 | 技能無冷卻 | `cd_mult` = 0，並把技能字典的 `cd` 歸零 |
 | 自動按繼續 | 升級時自動送 `1` 選第一張；結算畫面自動按「繼續」類按鈕 |
+| 自動輪迴 | 破關／結算後自動按 Rebirth／輪迴，其次按繼續、下一；可關閉 |
+| 自動進傳送點／選項 | Boss 戰的 MVP 傳送點、`portal` 節點、「進入／Entrar」與確認選項自動處理；預設關閉 |
 | 傷害倍率 | 可調 1–100 倍；寫入 `dmg_mult` / `dmg_sum` |
 | 自動戰鬥（實驗） | 設定 `Main.autopilot = true`，使用遊戲內建 autopilot |
 

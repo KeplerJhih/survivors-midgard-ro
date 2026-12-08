@@ -10,6 +10,8 @@ var features := {
 	"invincible": false,
 	"no_cooldown": false,
 	"auto_continue": false,
+	"auto_loop": false,
+	"auto_interact": false,
 	"autopilot": false,
 	"damage_boost": false,
 	"damage_mult": 10.0,
